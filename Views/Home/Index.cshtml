@@ -1,6 +1,9 @@
-﻿@{
+﻿@model MoneyCare.Models.DashboardViewModel
+@{
     Layout = null;
     ViewData["Title"] = "Tổng quan";
+
+    string FormatTien(decimal so) => so.ToString("#,0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "đ";
 }
 
 <!DOCTYPE html>
@@ -12,71 +15,288 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link href="css/site.css" rel="stylesheet">
-  
-  <style>
-      /* Cấu trúc tổng thể để chứa Header/Footer */
-      body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f4f7fc; color: #172554; display: flex; flex-direction: column; min-height: 100vh; }
-      .app { display: flex; flex: 1; }
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 
-      /* --- HEADER --- */
-      .top-header { display: flex; justify-content: space-between; align-items: center; height: 70px; padding: 0 32px; background: white; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; }
-      .brand-top { font-size: 24px; font-weight: 750; color: #2563eb; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  <style>
+      :root {
+          --blue: #2563eb;
+          --blue-dark: #1d4ed8;
+          --green: #10b981;
+          --red: #ef4444;
+          --orange: #f59e0b;
+          --gray: #64748b;
+          --bg: #f4f7fc;
+      }
+      * { box-sizing: border-box; }
+      html, body { min-height: 100%; margin: 0; }
+      body {
+          font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Be Vietnam Pro", sans-serif;
+          background: var(--bg);
+          color: #172554;
+          display: flex;
+          flex-direction: column;
+          min-height: 100vh;
+      }
+
+      /* HEADER */
+      .top-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          height: 70px;
+          padding: 0 32px;
+          background: white;
+          border-bottom: 1px solid #e2e8f0;
+          flex-shrink: 0;
+          position: sticky;
+          top: 0;
+          z-index: 100;
+      }
+      .brand-top {
+          font-size: 24px;
+          font-weight: 750;
+          color: var(--blue);
+          text-decoration: none;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+      }
       .user-menu { display: flex; align-items: center; gap: 15px; }
       .user-name { color: #334155; font-weight: 600; font-size: 15px; }
-      .user-name i { color: #2563eb; margin-right: 5px; font-size: 18px; }
-      
-      .btn-logout { border: 1px solid #2563eb; color: #2563eb; background: transparent; padding: 8px 16px; border-radius: 8px; font-weight: 650; font-size: 14px; text-decoration: none; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
-      .btn-logout:hover { background: #2563eb; color: white; }
-      
-      .btn-register { border: 1px solid #2563eb; background: #2563eb; color: white; padding: 8px 16px; border-radius: 8px; font-weight: 650; font-size: 14px; text-decoration: none; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
-      .btn-register:hover { background: #1d4ed8; border-color: #1d4ed8; color: white; }
+      .user-name i { color: var(--blue); margin-right: 5px; font-size: 18px; }
+      .btn-logout {
+          border: 1px solid var(--blue);
+          color: var(--blue);
+          background: transparent;
+          padding: 8px 16px;
+          border-radius: 8px;
+          font-weight: 650;
+          font-size: 14px;
+          text-decoration: none;
+          transition: 0.2s;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+      }
+      .btn-logout:hover { background: var(--blue); color: white; }
+      .btn-register {
+          border: 1px solid var(--blue);
+          background: var(--blue);
+          color: white;
+          padding: 8px 16px;
+          border-radius: 8px;
+          font-weight: 650;
+          font-size: 14px;
+          text-decoration: none;
+          transition: 0.2s;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+      }
+      .btn-register:hover { background: var(--blue-dark); border-color: var(--blue-dark); color: white; }
 
-      /* --- SIDEBAR --- */
-      .sidebar { width: 250px !important; flex-shrink: 0; padding: 25px 16px !important; background: linear-gradient(180deg, #172f59, #1e40af) !important; color: white !important; min-height: 100%; }
-      .brand { display: flex !important; align-items: center; gap: 12px; margin: 0 0 38px !important; padding: 0 8px !important; color: white !important; text-decoration: none !important; font-size: 22px !important; font-weight: 750 !important; }
-      .brand-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: #10b981; font-size: 20px; }
-      .nav a { display: flex !important; align-items: center; gap: 14px; padding: 13px 14px !important; margin-bottom: 7px !important; border-radius: 10px !important; color: #dbeafe !important; text-decoration: none !important; font-size: 15px !important; transition: .2s; }
+      /* APP & SIDEBAR */
+      .app { display: flex; flex: 1 0 auto; width: 100%; align-items: stretch; } /* SỬA: thêm align-items */
+      .sidebar {
+          width: 250px;
+          flex-shrink: 0;
+          padding: 25px 16px;
+          background: linear-gradient(180deg, #172f59, #1e40af);
+          color: white;
+      }
+      .brand {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin: 0 0 38px;
+          padding: 0 8px;
+          color: white;
+          text-decoration: none;
+          font-size: 22px;
+          font-weight: 750;
+      }
+      .brand-icon {
+          width: 42px;
+          height: 42px;
+          display: grid;
+          place-items: center;
+          border-radius: 12px;
+          background: var(--green);
+          font-size: 20px;
+      }
+      .nav a {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 13px 14px;
+          margin-bottom: 7px;
+          border-radius: 10px;
+          color: #dbeafe;
+          text-decoration: none;
+          font-size: 15px;
+          transition: .2s;
+      }
       .nav a i { width: 21px; text-align: center; font-size: 17px; }
-      .nav a:hover, .nav a.active { background: #3565c5 !important; color: white !important; }
-      .nav a.active { box-shadow: inset 4px 0 #fbbf24 !important; }
+      .nav a:hover, .nav a.active { background: #3565c5; color: white; }
+      .nav a.active { box-shadow: inset 4px 0 #fbbf24; }
 
-      /* --- FOOTER --- */
-      .app-footer { background: white; padding: 24px 36px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; flex-shrink: 0; }
-      .footer-left { display: flex; flex-direction: column; gap: 8px; }
-      .footer-brand { font-size: 22px; font-weight: 750; color: #2563eb; text-decoration: none; display: flex; align-items: center; gap: 10px; }
-      .footer-desc { margin: 0; color: #64748b; font-size: 14px; }
-      .footer-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-      .footer-links { display: flex; gap: 12px; font-size: 14px; color: #cbd5e1; }
-      .footer-links a { color: #64748b; text-decoration: none; transition: 0.2s; }
-      .footer-links a:hover { color: #2563eb; }
-      .footer-copy { color: #94a3b8; font-size: 13px; }
+      /* CONTENT */
+      .content { flex: 1; min-width: 0; padding: 32px 36px 40px; }
+      .page-title { font-size: 27px; font-weight: 750; margin: 0 0 5px; }
+      .page-sub { color: var(--gray); margin-bottom: 25px; }
 
-      /* Responsive */
+      /* SUMMARY CARDS */
+      .summary-card {
+          background: white;
+          border-radius: 16px;
+          padding: 20px 22px;
+          box-shadow: 0 1px 6px rgba(0,0,0,.06);
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          border: 1px solid #e2e8f0;
+          height: 100%;
+      }
+      .summary-icon {
+          width: 50px;
+          height: 50px;
+          border-radius: 14px;
+          display: grid;
+          place-items: center;
+          font-size: 20px;
+          color: white;
+          flex-shrink: 0;
+      }
+      .summary-icon.blue { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+      .summary-icon.green { background: linear-gradient(135deg, #34d399, #10b981); }
+      .summary-icon.red { background: linear-gradient(135deg, #f87171, #ef4444); }
+      .summary-icon.amber { background: linear-gradient(135deg, #fbbf24, #f59e0b); }
+      .summary-label { font-size: 13px; color: var(--gray); margin-bottom: 4px; }
+      .summary-value { font-size: 22px; font-weight: 700; line-height: 1.2; }
+
+      /* BOX */
+      .box {
+          background: white;
+          border-radius: 16px;
+          padding: 22px 24px;
+          box-shadow: 0 1px 6px rgba(0,0,0,.06);
+          border: 1px solid #e2e8f0;
+          height: auto; /* SỬA: đổi từ 100% thành auto */
+          display: flex;
+          flex-direction: column;
+      }
+      /* SỬA: chỉ cho box cao bằng nhau khi nằm trong cột của row */
+      .row > [class*="col-"] > .box { height: 100%; }
+      .box h2 {
+          font-size: 16px;
+          font-weight: 700;
+          margin-bottom: 18px;
+          display: flex;
+          align-items: center;
+          color: #1e293b;
+      }
+
+      /* PROGRESS BAR */
+      .progress { height: 8px; border-radius: 4px; background: #e2e8f0; }
+      .bar-ok { background: linear-gradient(90deg, #34d399, #10b981); }
+      .bar-canh-bao { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+      .bar-vuot { background: linear-gradient(90deg, #f87171, #ef4444); }
+      .bar-save { background: linear-gradient(90deg, #60a5fa, #3b82f6); }
+
+      /* TABLE */
+      .tbl-recent { width: 100%; border-collapse: separate; border-spacing: 0; }
+      .tbl-recent th {
+          font-size: 12px;
+          text-transform: uppercase;
+          color: var(--gray);
+          font-weight: 600;
+          padding: 10px 12px;
+          border-bottom: 2px solid #e2e8f0;
+          background: #f8fafc;
+      }
+      .tbl-recent td { padding: 12px; border-bottom: 1px solid #f1f5f9; font-size: 14px; vertical-align: middle; }
+      .tbl-recent tr:last-child td { border-bottom: none; }
+      .badge-thu { background: #dcfce7; color: #16a34a; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+      .badge-chi { background: #fee2e2; color: #dc2626; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+
+      /* ICON CIRCLE */
+      .ico { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; color: white; flex-shrink: 0; }
+      .ico-blue { background: linear-gradient(135deg, #60a5fa, #3b82f6); }
+      .ico-green { background: linear-gradient(135deg, #34d399, #10b981); }
+      .ico-red { background: linear-gradient(135deg, #f87171, #ef4444); }
+      .ico-amber { background: linear-gradient(135deg, #fbbf24, #f59e0b); }
+
+      /* STATS BAR */
+      .all-time-stats {
+          background: white;
+          border-radius: 16px;
+          padding: 18px 24px;
+          border: 1px solid #e2e8f0;
+          box-shadow: 0 1px 6px rgba(0,0,0,.06);
+      }
+
+      /* FOOTER */
+      .app-footer {
+          background: white;
+          padding: 24px 36px;
+          border-top: 1px solid #e2e8f0;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 20px;
+          flex-shrink: 0;
+          margin-top: auto;
+          width: 100%;
+      }
+      .footer-left { display: flex; flex-direction: column; gap: 6px; }
+      .footer-brand { font-size: 20px; font-weight: 750; color: var(--blue); text-decoration: none; display: flex; align-items: center; gap: 10px; }
+      .footer-desc { margin: 0; color: var(--gray); font-size: 13px; }
+      .footer-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+      .footer-links { display: flex; gap: 12px; font-size: 13px; }
+      .footer-links a { color: var(--gray); text-decoration: none; transition: 0.2s; }
+      .footer-links a:hover { color: var(--blue); }
+      .footer-copy { color: #94a3b8; font-size: 12px; }
+
+      /* WELCOME (chưa đăng nhập) */
+      .welcome-hero { text-align: center; padding: 60px 20px 40px; }
+      .welcome-hero h1 { font-size: 36px; font-weight: 800; color: #1e293b; margin-bottom: 12px; }
+      .welcome-hero p { font-size: 17px; color: var(--gray); max-width: 600px; margin: 0 auto 30px; }
+      .feature-card { background: white; border-radius: 16px; padding: 30px 24px; box-shadow: 0 1px 6px rgba(0,0,0,.06); text-align: center; height: 100%; border: 1px solid #e2e8f0; transition: .2s; }
+      .feature-card:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0,0,0,.1); }
+      .feature-icon { width: 60px; height: 60px; border-radius: 16px; display: inline-grid; place-items: center; font-size: 26px; color: white; margin-bottom: 16px; }
+      .feature-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+      .feature-card p { font-size: 13px; color: var(--gray); margin: 0; }
+
+      @@media (max-width: 900px) {
+          .sidebar { width: 200px; }
+          .content { padding: 20px; }
+      }
       @@media (max-width: 650px) {
-          .sidebar { width: 75px !important; padding: 20px 9px !important; }
-          .brand { justify-content: center; padding: 0 !important; }
+          .sidebar { width: 75px; padding: 20px 9px; }
+          .brand { justify-content: center; padding: 0; }
           .brand-text, .nav a span { display: none; }
-          .nav a { justify-content: center; padding: 13px 5px !important; }
-          .main { padding: 18px 12px; }
+          .nav a { justify-content: center; padding: 13px 5px; }
+          .content { padding: 16px 12px; }
           .app-footer { flex-direction: column; align-items: flex-start; padding: 20px 15px; }
           .footer-right { align-items: flex-start; }
           .top-header { padding: 0 15px; }
           .user-name { display: none; }
+          .summary-value { font-size: 18px; }
       }
   </style>
 </head>
 <body>
+
   <!-- HEADER -->
   <header class="top-header">
       <a class="brand-top" asp-controller="Home" asp-action="Index">
           <i class="fa-solid fa-wallet"></i> MoneyCare
       </a>
-      
       <div class="user-menu">
-          @if (Context.Session.GetInt32("UserId") != null)
+          @if (Model.DaDangNhap)
           {
-              <span class="user-name"><i class="fa-solid fa-circle-user"></i> Xin chào, @(Context.Session.GetString("HoTen") ?? "Người dùng")</span>
+              <span class="user-name"><i class="fa-solid fa-circle-user"></i> Xin chào, @Model.TenNguoiDung</span>
               <a href="/Account/Logout" class="btn-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Đăng xuất</a>
           }
           else
@@ -87,6 +307,7 @@
       </div>
   </header>
 
+  <!-- APP WRAPPER -->
   <div class="app">
     <!-- SIDEBAR -->
     <aside class="sidebar">
@@ -104,73 +325,332 @@
     </aside>
 
     <!-- NỘI DUNG CHÍNH -->
-    <main class="content" style="padding: 32px 36px; flex: 1;">
-      <h1 class="page-title" style="font-size: 27px; font-weight: 750; margin-bottom: 5px;">Tổng quan tài chính</h1>
-      <p class="page-sub" style="color: #64748b; margin-bottom: 25px;">Tháng 10/2026</p>
+    <main class="content">
 
-      <div class="hero mb-4">
-        <div class="row g-4 align-items-center">
-          <div class="col-lg-5">
-            <div class="opacity-75">Số dư khả dụng</div>
-            <div class="big">4.900.000đ</div>
-            <div class="opacity-75 mt-1">Lương 8.000.000đ − chi 2.100.000đ − tiết kiệm 1.000.000đ</div>
+    @if (!Model.DaDangNhap)
+    {
+      <!-- TRANG GIỚI THIỆU (CHƯA ĐĂNG NHẬP) -->
+      <div class="welcome-hero">
+        <h1><i class="fa-solid fa-wallet" style="color: var(--blue);"></i> Chào mừng đến MoneyCare</h1>
+        <p>Website quản lý thu chi cá nhân, phân bổ ngân sách và mục tiêu tiết kiệm. Đăng nhập để bắt đầu quản lý tài chính của bạn.</p>
+        <div class="d-flex justify-content-center gap-3">
+          <a href="/Account/Login" class="btn btn-primary btn-lg px-4" style="border-radius:10px; font-weight:650;">
+              <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập
+          </a>
+          <a href="/Account/Register" class="btn btn-outline-primary btn-lg px-4" style="border-radius:10px; font-weight:650;">
+              <i class="fa-solid fa-user-plus"></i> Đăng ký
+          </a>
+        </div>
+      </div>
+
+      <div class="row g-4 mb-4">
+        <div class="col-lg-3 col-sm-6">
+          <div class="feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #3b82f6, #2563eb);"><i class="fa-solid fa-arrow-right-arrow-left"></i></div>
+            <h3>Ghi chép thu chi</h3>
+            <p>Thêm, sửa, xóa các khoản thu nhập và chi tiêu hằng ngày. Lọc, tìm kiếm theo danh mục và thời gian.</p>
           </div>
-          <div class="col-lg-7">
-            <div class="row g-3">
-              <div class="col-4"><div class="chip"><small><i class="bi bi-arrow-down-circle"></i> Tổng thu</small><b>8.000.000đ</b></div></div>
-              <div class="col-4"><div class="chip"><small><i class="bi bi-arrow-up-circle"></i> Tổng chi</small><b>2.100.000đ</b></div></div>
-              <div class="col-4"><div class="chip"><small><i class="bi bi-piggy-bank"></i> Đã tiết kiệm</small><b>1.000.000đ</b></div></div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+          <div class="feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #f87171, #ef4444);"><i class="fa-solid fa-chart-pie"></i></div>
+            <h3>Phân bổ ngân sách</h3>
+            <p>Đặt hạn mức chi tiêu theo danh mục mỗi tháng. Cảnh báo khi gần hoặc vượt hạn mức.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+          <div class="feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #34d399, #10b981);"><i class="fa-solid fa-piggy-bank"></i></div>
+            <h3>Mục tiêu tiết kiệm</h3>
+            <p>Tạo mục tiêu, trích tiền từ số dư và theo dõi tiến độ hoàn thành.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+          <div class="feature-card">
+            <div class="feature-icon" style="background: linear-gradient(135deg, #fbbf24, #f59e0b);"><i class="fa-solid fa-chart-column"></i></div>
+            <h3>Thống kê & biểu đồ</h3>
+            <p>Dashboard tổng quan tài chính, biểu đồ thu chi theo tháng và phân tích chi tiêu.</p>
+          </div>
+        </div>
+      </div>
+    }
+    else
+    {
+      <!-- DASHBOARD (ĐÃ ĐĂNG NHẬP) -->
+      <h1 class="page-title">Tổng quan tài chính</h1>
+      <p class="page-sub">Dữ liệu tháng @Model.Thang/@Model.Nam của tài khoản <strong>@Model.TenNguoiDung</strong></p>
+
+      <!-- ── 4 THẺ CHỈ SỐ CHÍNH ── -->
+      <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-sm-6">
+          <div class="summary-card">
+            <div class="summary-icon blue"><i class="fa-solid fa-wallet"></i></div>
+            <div class="overflow-hidden">
+              <div class="summary-label">Số dư khả dụng</div>
+              <div class="summary-value" style="color: var(--blue);">@FormatTien(Model.SoDuKhaDung)</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-sm-6">
+          <div class="summary-card">
+            <div class="summary-icon green"><i class="fa-solid fa-arrow-trend-up"></i></div>
+            <div class="overflow-hidden">
+              <div class="summary-label">Tổng thu tháng @Model.Thang</div>
+              <div class="summary-value" style="color: var(--green);">@FormatTien(Model.TongThuThang)</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-sm-6">
+          <div class="summary-card">
+            <div class="summary-icon red"><i class="fa-solid fa-arrow-trend-down"></i></div>
+            <div class="overflow-hidden">
+              <div class="summary-label">Tổng chi tháng @Model.Thang</div>
+              <div class="summary-value" style="color: var(--red);">@FormatTien(Model.TongChiThang)</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-sm-6">
+          <div class="summary-card">
+            <div class="summary-icon amber"><i class="fa-solid fa-piggy-bank"></i></div>
+            <div class="overflow-hidden">
+              <div class="summary-label">Tiền đang tiết kiệm</div>
+              <div class="summary-value" style="color: var(--orange);">@FormatTien(Model.TienTietKiem)</div>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- ── HÀNG 1: BIỂU ĐỒ TRÒN + TIẾN ĐỘ NGÂN SÁCH ── -->
       <div class="row g-4 mb-4">
         <div class="col-lg-5">
           <div class="box">
-            <h2>Tiền lương đã đi đâu?</h2>
-            <div class="donut"><div><small class="text-secondary">Đã dùng</small><b class="fs-4">38,75%</b></div></div>
-            <ul class="list-unstyled mt-4 mb-0">
-              <li class="d-flex justify-content-between mb-2"><span><span class="dot" style="background:var(--spent)"></span>Đã chi</span><b>2.100.000đ</b></li>
-              <li class="d-flex justify-content-between mb-2"><span><span class="dot" style="background:var(--save)"></span>Đã tiết kiệm</span><b>1.000.000đ</b></li>
-              <li class="d-flex justify-content-between"><span><span class="dot" style="background:var(--income)"></span>Còn dùng được</span><b>4.900.000đ</b></li>
-            </ul>
+            <h2><i class="fa-solid fa-chart-pie" style="color: var(--blue); margin-right: 8px;"></i> Chi tiêu theo danh mục tháng @Model.Thang</h2>
+            @if (Model.ChiTheoLoai.Any())
+            {
+              <div style="position: relative; height: 220px; width: 100%; margin: 10px auto;">
+                <canvas id="chartPie"></canvas>
+              </div>
+              <div class="mt-3 flex-grow-1 overflow-auto" style="max-height: 180px;">
+                <ul class="list-unstyled mb-0">
+                  @foreach (var item in Model.ChiTheoLoai)
+                  {
+                    <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                      <span style="font-size:14px;"><i class="fa-solid fa-circle text-primary me-2" style="font-size:8px;"></i>@item.TenDanhMuc</span>
+                      <b style="font-size:14px; color:#1e293b;">@FormatTien(item.SoTien)</b>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+            else
+            {
+              <div class="text-center py-5 flex-grow-1 d-flex flex-column justify-content-center align-items-center" style="color: var(--gray);">
+                <i class="fa-solid fa-receipt" style="font-size: 40px; opacity: .25;"></i>
+                <p class="mt-3 mb-0">Chưa có khoản chi nào trong tháng @Model.Thang</p>
+              </div>
+            }
           </div>
         </div>
         <div class="col-lg-7">
           <div class="box">
-            <h2>Ngân sách đã phân bổ</h2>
-            <div class="d-flex align-items-center gap-3 mb-3"><span class="ico ico-food"><i class="bi bi-cup-hot-fill"></i></span>
-              <div class="flex-grow-1"><div class="d-flex justify-content-between"><b>Ăn uống</b><small class="text-secondary">800.000đ / 2.000.000đ</small></div>
-              <div class="progress mt-1"><div class="progress-bar bar-ok" style="width:40%"></div></div></div><b class="ms-2">40%</b></div>
-            <div class="d-flex align-items-center gap-3 mb-3"><span class="ico ico-home"><i class="bi bi-house-door-fill"></i></span>
-              <div class="flex-grow-1"><div class="d-flex justify-content-between"><b>Phòng trọ</b><small class="text-secondary">1.000.000đ / 1.800.000đ</small></div>
-              <div class="progress mt-1"><div class="progress-bar bar-ok" style="width:56%"></div></div></div><b class="ms-2">56%</b></div>
-            <div class="d-flex align-items-center gap-3 mb-3"><span class="ico ico-bill"><i class="bi bi-lightning-charge-fill"></i></span>
-              <div class="flex-grow-1"><div class="d-flex justify-content-between"><b>Điện, nước, mạng</b><small class="text-secondary">200.000đ / 500.000đ</small></div>
-              <div class="progress mt-1"><div class="progress-bar bar-ok" style="width:40%"></div></div></div><b class="ms-2">40%</b></div>
-            <div class="d-flex align-items-center gap-3"><span class="ico ico-move"><i class="bi bi-bus-front-fill"></i></span>
-              <div class="flex-grow-1"><div class="d-flex justify-content-between"><b>Đi lại</b><small class="text-secondary">100.000đ / 500.000đ</small></div>
-              <div class="progress mt-1"><div class="progress-bar bar-ok" style="width:20%"></div></div></div><b class="ms-2">20%</b></div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h2 class="mb-0"><i class="fa-solid fa-gauge-high" style="color: var(--green); margin-right: 8px;"></i> Phân bổ ngân sách tháng @Model.Thang</h2>
+              <a href="/Home/NganSach" class="btn btn-sm btn-outline-primary" style="border-radius:8px; font-size:12px; font-weight:600;">Chi tiết</a>
+            </div>
+            @if (Model.NganSachThang.Any())
+            {
+              <div class="flex-grow-1 overflow-auto" style="max-height: 380px;">
+                @foreach (var ns in Model.NganSachThang)
+                {
+                  var barClass = ns.MucCanhBao == "vuot" ? "bar-vuot" : ns.MucCanhBao == "canh-bao" ? "bar-canh-bao" : "bar-ok";
+                  var badgeColor = ns.MucCanhBao == "vuot" ? "var(--red)" : ns.MucCanhBao == "canh-bao" ? "var(--orange)" : "var(--green)";
+                  var phanTramWidth = Math.Min(100, (double)ns.PhanTram);
+                  <div class="d-flex align-items-center gap-3 mb-3 p-2 rounded" style="background: #f8fafc;">
+                    <span class="ico @(ns.MucCanhBao == "vuot" ? "ico-red" : ns.MucCanhBao == "canh-bao" ? "ico-amber" : "ico-green")">
+                      <i class="@(ns.Icon ?? "fa-solid fa-tag")"></i>
+                    </span>
+                    <div class="flex-grow-1">
+                      <div class="d-flex justify-content-between mb-1">
+                        <b style="font-size:14px;">@ns.TenDanhMuc</b>
+                        <small style="color: var(--gray);">Đã chi @FormatTien(ns.DaChi) / Hạn mức @FormatTien(ns.HanMuc)</small>
+                      </div>
+                      <div class="progress">
+                        <div class="progress-bar @barClass" style="width:@(phanTramWidth)%"></div>
+                      </div>
+                    </div>
+                    <b class="ms-2" style="min-width:48px; text-align:right; font-size:13px; color: @badgeColor">@(ns.PhanTram)%</b>
+                  </div>
+                }
+              </div>
+            }
+            else
+            {
+              <div class="text-center py-5 flex-grow-1 d-flex flex-column justify-content-center align-items-center" style="color: var(--gray);">
+                <i class="fa-solid fa-clipboard-list" style="font-size: 40px; opacity: .25;"></i>
+                <p class="mt-3 mb-2">Chưa thiết lập ngân sách chi tiêu tháng @Model.Thang</p>
+                <a href="/Home/NganSach" class="btn btn-sm btn-primary" style="border-radius:8px;">
+                  <i class="fa-solid fa-plus me-1"></i> Thiết lập ngân sách
+                </a>
+              </div>
+            }
           </div>
         </div>
       </div>
 
-      <div class="box">
-        <h2>Mục tiêu tiết kiệm</h2>
-        <div class="row g-4">
-          <div class="col-md-6"><div class="d-flex align-items-center gap-3"><span class="ico ico-save"><i class="bi bi-phone-fill"></i></span>
-            <div class="flex-grow-1"><div class="d-flex justify-content-between"><b>Mua điện thoại</b><small class="text-secondary">1.000.000đ / 10.000.000đ</small></div>
-            <div class="progress mt-1"><div class="progress-bar bar-save" style="width:10%"></div></div></div><b>10%</b></div></div>
-          <div class="col-md-6"><div class="d-flex align-items-center gap-3"><span class="ico ico-save"><i class="bi bi-shield-check"></i></span>
-            <div class="flex-grow-1"><div class="d-flex justify-content-between"><b>Quỹ khẩn cấp</b><small class="text-secondary">0đ / 5.000.000đ</small></div>
-            <div class="progress mt-1"><div class="progress-bar bar-save" style="width:0%"></div></div></div><b>0%</b></div></div>
+      <!-- ── HÀNG 2: BIỂU ĐỒ CỘT 6 THÁNG + MỤC TIÊU TIẾT KIỆM ── -->
+      <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+          <div class="box">
+            <h2><i class="fa-solid fa-chart-column" style="color: var(--blue); margin-right: 8px;"></i> Thống kê thu chi 6 tháng gần nhất</h2>
+            <div style="position: relative; height: 260px; width: 100%;">
+              <canvas id="chartBar"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="box">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h2 class="mb-0"><i class="fa-solid fa-bullseye" style="color: var(--orange); margin-right: 8px;"></i> Mục tiêu tiết kiệm</h2>
+              <a href="/Home/TietKiem" class="btn btn-sm btn-outline-primary" style="border-radius:8px; font-size:12px; font-weight:600;">Xem tất cả</a>
+            </div>
+            @if (Model.MucTieu.Any())
+            {
+              <div class="flex-grow-1 overflow-auto" style="max-height: 260px;">
+                @foreach (var mt in Model.MucTieu)
+                {
+                  var barColor = mt.TrangThai == "HoanThanh" ? "bar-ok" : "bar-save";
+                  <div class="p-3 mb-3 rounded" style="background:#f8fafc; border: 1px solid #edf2f7;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <div class="d-flex align-items-center gap-2">
+                        <span class="ico ico-blue" style="width:30px; height:30px; font-size:12px;"><i class="fa-solid fa-bullseye"></i></span>
+                        <b style="font-size:14px;">@mt.TenMucTieu</b>
+                      </div>
+                      <span class="badge @(mt.TrangThai == "HoanThanh" ? "bg-success" : "bg-primary")" style="font-size:11px;">
+                        @(mt.TrangThai == "HoanThanh" ? "Hoàn thành" : "Đang thực hiện")
+                      </span>
+                    </div>
+                    <div class="progress mb-1">
+                      <div class="progress-bar @barColor" style="width:@((double)mt.PhanTram)%"></div>
+                    </div>
+                    <div class="d-flex justify-content-between" style="font-size:12px; color: var(--gray);">
+                      <span>Đã có: <strong class="text-dark">@FormatTien(mt.SoTienHienTai)</strong></span>
+                      <span>Mục tiêu: <strong>@FormatTien(mt.SoTienMucTieu)</strong> (@(mt.PhanTram)%)</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+            else
+            {
+              <div class="text-center py-5 flex-grow-1 d-flex flex-column justify-content-center align-items-center" style="color: var(--gray);">
+                <i class="fa-solid fa-piggy-bank" style="font-size: 40px; opacity: .25;"></i>
+                <p class="mt-3 mb-2">Chưa có mục tiêu tiết kiệm</p>
+                <a href="/Home/TietKiem" class="btn btn-sm btn-primary" style="border-radius:8px;">
+                  <i class="fa-solid fa-plus me-1"></i> Tạo mục tiêu mới
+                </a>
+              </div>
+            }
+          </div>
         </div>
       </div>
+
+      <!-- ── HÀNG 3: BẢNG GIAO DỊCH GẦN ĐÂY ── -->
+      <div class="box mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="mb-0"><i class="fa-solid fa-clock-rotate-left" style="color: var(--blue); margin-right: 8px;"></i> Giao dịch gần đây</h2>
+          <a href="/Home/GiaoDich" class="btn btn-sm btn-outline-primary" style="border-radius:8px; font-weight:600;">
+            Xem tất cả lịch sử <i class="fa-solid fa-arrow-right ms-1"></i>
+          </a>
+        </div>
+        @if (Model.GiaoDichGanDay.Any())
+        {
+          <div class="table-responsive">
+            <table class="tbl-recent">
+              <thead>
+                <tr>
+                  <th>Danh mục</th>
+                  <th>Ghi chú</th>
+                  <th>Ngày giao dịch</th>
+                  <th class="text-end">Số tiền</th>
+                  <th class="text-center">Loại</th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach (var gd in Model.GiaoDichGanDay)
+                {
+                  <tr>
+                    <td>
+                      <span class="ico @(gd.Loai == "Thu" ? "ico-green" : "ico-red")" style="width:30px; height:30px; border-radius:8px; font-size:12px; display:inline-grid; vertical-align:middle; margin-right:8px;">
+                        <i class="@(gd.Icon ?? "fa-solid fa-tag")"></i>
+                      </span>
+                      <strong>@gd.TenDanhMuc</strong>
+                    </td>
+                    <td style="color: var(--gray);">@(string.IsNullOrWhiteSpace(gd.GhiChu) ? "—" : gd.GhiChu)</td>
+                    <td>@gd.NgayGiaoDich.ToString("dd/MM/yyyy")</td>
+                    <td class="text-end fw-bold" style="color: @(gd.Loai == "Thu" ? "var(--green)" : "var(--red)")">
+                      @(gd.Loai == "Thu" ? "+" : "−")@FormatTien(gd.SoTien)
+                    </td>
+                    <td class="text-center">
+                      <span class="@(gd.Loai == "Thu" ? "badge-thu" : "badge-chi")">@gd.Loai</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        else
+        {
+          <div class="text-center py-5" style="color: var(--gray);">
+            <i class="fa-solid fa-inbox" style="font-size: 40px; opacity: .25;"></i>
+            <p class="mt-3 mb-2">Chưa có giao dịch nào được ghi nhận</p>
+            <a href="/Home/GiaoDich" class="btn btn-sm btn-primary" style="border-radius:8px;">
+              <i class="fa-solid fa-plus me-1"></i> Thêm giao dịch đầu tiên
+            </a>
+          </div>
+        }
+      </div>
+
+      <!-- ── HÀNG 4: THỐNG KÊ TÍCH LŨY TOÀN BỘ THỜI GIAN ── -->
+      <div class="all-time-stats mb-4">
+        <h2 style="font-size:15px; font-weight:700; margin-bottom:15px; color:#334155;">
+          <i class="fa-solid fa-scale-balanced text-primary me-2"></i> Tổng kết tài chính toàn thời gian
+        </h2>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <div class="d-flex align-items-center gap-3 p-3 rounded" style="background:#f0fdf4;">
+              <span class="ico ico-green"><i class="fa-solid fa-coins"></i></span>
+              <div>
+                <div style="font-size:12px; color:var(--gray);">Tổng thu nhập tích lũy</div>
+                <div style="font-size:18px; font-weight:750; color:var(--green);">@FormatTien(Model.TongThu)</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="d-flex align-items-center gap-3 p-3 rounded" style="background:#fef2f2;">
+              <span class="ico ico-red"><i class="fa-solid fa-money-bill-transfer"></i></span>
+              <div>
+                <div style="font-size:12px; color:var(--gray);">Tổng chi tiêu tích lũy</div>
+                <div style="font-size:18px; font-weight:750; color:var(--red);">@FormatTien(Model.TongChi)</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="d-flex align-items-center gap-3 p-3 rounded" style="background:#eff6ff;">
+              <span class="ico ico-blue"><i class="fa-solid fa-wallet"></i></span>
+              <div>
+                <div style="font-size:12px; color:var(--gray);">Chênh lệch thu − chi</div>
+                <div style="font-size:18px; font-weight:750; color:var(--blue);">@FormatTien(Model.TongThu - Model.TongChi)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
     </main>
   </div>
 
-  <!-- FOOTER -->
+  <!-- FOOTER LUÔN Ở CUỐI TRANG -->
   <footer class="app-footer">
       <div class="footer-left">
           <a class="footer-brand" asp-controller="Home" asp-action="Index">
@@ -189,5 +669,95 @@
           </div>
       </div>
   </footer>
+
+@if (Model.DaDangNhap)
+{
+<script>
+// ── 1. BIỂU ĐỒ CỘT 6 THÁNG ──
+const ctxBar = document.getElementById('chartBar');
+if (ctxBar) {
+    new Chart(ctxBar, {
+        type: 'bar',
+        data: {
+            labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BieuDoNhan)),
+            datasets: [
+                {
+                    label: 'Thu nhập',
+                    data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BieuDoThu)),
+                    backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                    borderRadius: 6,
+                    borderSkipped: false
+                },
+                {
+                    label: 'Chi tiêu',
+                    data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BieuDoChi)),
+                    backgroundColor: 'rgba(239, 68, 68, 0.85)',
+                    borderRadius: 6,
+                    borderSkipped: false
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', labels: { usePointStyle: true, padding: 12, font: { size: 12 } } },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString('vi-VN') + 'đ'
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: v => {
+                            if (v >= 1000000) return (v / 1000000).toFixed(1) + 'tr';
+                            if (v >= 1000) return (v / 1000).toFixed(0) + 'k';
+                            return v;
+                        },
+                        font: { size: 11 }
+                    },
+                    grid: { color: '#f1f5f9' }
+                },
+                x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            }
+        }
+    });
+}
+
+// ── 2. BIỂU ĐỒ TRÒN CHI TIÊU THEO DANH MỤC ──
+const ctxPie = document.getElementById('chartPie');
+if (ctxPie) {
+    const pieColors = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#84cc16','#f97316','#6366f1'];
+    new Chart(ctxPie, {
+        type: 'doughnut',
+        data: {
+            labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChiTheoLoai.Select(x => x.TenDanhMuc))),
+            datasets: [{
+                data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ChiTheoLoai.Select(x => x.SoTien))),
+                backgroundColor: pieColors.slice(0, @Model.ChiTheoLoai.Count),
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => ctx.label + ': ' + ctx.parsed.toLocaleString('vi-VN') + 'đ'
+                    }
+                }
+            }
+        }
+    });
+}
+</script>
+}
 </body>
 </html>

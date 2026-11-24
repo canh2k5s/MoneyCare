@@ -30,8 +30,8 @@ namespace MoneyCare.Controllers
             if (sessionId.HasValue)
                 return sessionId.Value;
 
-            // SỬA DÒNG NÀY: Tự động trả về 1 nếu chưa đăng nhập (giống Ngân sách)
-            return 1; 
+            // Không có Claims lẫn Session → chưa đăng nhập.
+            return null;
         }
 
         // Hiển thị danh sách danh mục, có lọc và tìm kiếm
