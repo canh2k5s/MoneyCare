@@ -95,6 +95,8 @@
         .money-change { white-space: nowrap; font-weight: 650; }
         .btn-income { background: #047857; }
         .btn-income:hover { background: #065f46; }
+        .btn-withdraw { background: #d97706; color: white; }
+        .btn-withdraw:hover { background: #b45309; color: white; }
 
         @@media (max-width: 650px) {
             .sidebar { width: 75px; padding: 20px 9px; }
@@ -169,7 +171,7 @@
             <section class="box mb-4" aria-labelledby="so-du-kha-dung">
                 <h2 id="so-du-kha-dung" class="h6 mb-1">Số dư khả dụng để tích lũy</h2>
                 <strong class="fs-4 @(Model.SoDuKhaDung < 0 ? "text-danger" : "text-primary")">@Tien(Model.SoDuKhaDung)</strong>
-                <p class="small text-muted mb-0">Tổng Thu trừ tổng Chi và số tiền đang giữ trong các mục tiêu. Việc ghi nhận tích lũy không làm thay đổi chi tiêu ngân sách.</p>
+                <p class="small text-muted mb-0">Tổng Thu trừ tổng Chi và số tiền đang giữ trong các mục tiêu. Khi rút tiền khỏi mục tiêu, số tiền sẽ quay về số dư này. Việc tích lũy hay rút không làm thay đổi chi tiêu ngân sách.</p>
             </section>
 
             <section class="box mb-4" aria-labelledby="tao-muc-tieu">
@@ -205,6 +207,8 @@
                         string phanTramViet = phanTram.ToString("0.##", vi) + "%";
                         string trangThai = daHuy ? "Đã hủy" : hoanThanh ? "Hoàn thành" : "Đang thực hiện";
                         string mau = daHuy ? "text-bg-secondary" : hoanThanh ? "text-bg-success" : "text-bg-primary";
+                        bool coTheNap = !daHuy;
+                        bool coTheRut = mucTieu.SoTienHienTai > 0;
                         <div class="col-xl-6">
                             <article id="muc-tieu-@mucTieu.MaMucTieu" class="box goal-card h-100">
                                 <header class="goal-header">
@@ -227,12 +231,12 @@
                                     </div>
                                 </div>
 
-                                @if (!daHuy)
+                                @if (coTheNap || coTheRut)
                                 {
                                     <form asp-controller="TietKiem" asp-action="NapRut" method="post" class="row g-2">
                                         <input type="hidden" name="MaMucTieu" value="@mucTieu.MaMucTieu" />
                                         <div class="col-sm-6">
-                                            <label for="so-tien-@mucTieu.MaMucTieu" class="form-label">Số tiền tích lũy thêm (VNĐ)</label>
+                                            <label for="so-tien-@mucTieu.MaMucTieu" class="form-label">Số tiền (VNĐ)</label>
                                             <input id="so-tien-@mucTieu.MaMucTieu" type="number" class="form-control" name="SoTien" min="0.01" step="0.01" required />
                                         </div>
                                         <div class="col-sm-6">
@@ -240,15 +244,67 @@
                                             <input id="ghi-chu-@mucTieu.MaMucTieu" type="text" class="form-control" name="GhiChu" maxlength="300" />
                                         </div>
                                         <div class="col-12 goal-tools mt-3">
-                                            <!-- Giữ name="Loai" value="Nap" để Controller không báo lỗi, nhưng đổi text hiển thị -->
-                                            <button type="submit" name="Loai" value="Nap" class="btn btn-income"><i class="fa-solid fa-plus"></i> Ghi nhận tích lũy</button>
+                                            @if (coTheNap)
+                                            {
+                                                <button type="submit" name="Loai" value="Nap" class="btn btn-income">
+                                                    <i class="fa-solid fa-plus"></i> Ghi nhận tích lũy
+                                                </button>
+                                            }
+                                            @if (coTheRut)
+                                            {
+                                                <button type="submit" name="Loai" value="Rut" class="btn btn-withdraw"
+                                                        title="Rút tiền về số dư khả dụng (tổng tiền)">
+                                                    <i class="fa-solid fa-minus"></i> Rút về tổng tiền
+                                                </button>
+                                            }
                                         </div>
                                     </form>
                                 }
                                 <div class="goal-tools">
                                     <a asp-controller="TietKiem" asp-action="Index" asp-route-id="@mucTieu.MaMucTieu"
                                        asp-fragment="lich-su" class="btn btn-light">Xem lịch sử</a>
+                                    @if (!daHuy)
+                                    {
+                                        <button type="button" class="btn btn-primary" onclick="toggleSuaMucTieu(@mucTieu.MaMucTieu)">
+                                            <i class="fa-solid fa-pen-to-square"></i> Sửa
+                                        </button>
+                                    }
+                                    @if (mucTieu.SoTienHienTai == 0)
+                                    {
+                                        <form asp-controller="TietKiem" asp-action="XoaMucTieu" method="post" class="d-inline"
+                                              onsubmit="return confirm('Bạn có chắc chắn muốn xóa mục tiêu \u0022@mucTieu.TenMucTieu.Replace("'", "\\'").Replace("\"", "\\&quot;")\u0022? Hành động này không thể hoàn tác.')">
+                                            <input type="hidden" name="MaMucTieu" value="@mucTieu.MaMucTieu" />
+                                            <button type="submit" class="btn" style="background:#ef4444;color:white;">
+                                                <i class="fa-solid fa-trash"></i> Xóa
+                                            </button>
+                                        </form>
+                                    }
                                 </div>
+
+                                @if (!daHuy)
+                                {
+                                    <div id="sua-muc-tieu-@mucTieu.MaMucTieu" style="display:none; background:#f8fafc; border:1px solid #e2e8f0;" class="mt-2 p-3 rounded-3" role="region" aria-label="Sửa mục tiêu @mucTieu.TenMucTieu">
+                                        <h4 class="h6 mb-3"><i class="fa-solid fa-pen-to-square text-primary"></i> Chỉnh sửa mục tiêu</h4>
+                                        <form asp-controller="TietKiem" asp-action="SuaMucTieu" method="post" class="row g-2 align-items-end">
+                                            <input type="hidden" name="MaMucTieu" value="@mucTieu.MaMucTieu" />
+                                            <div class="col-sm-5">
+                                                <label for="sua-ten-@mucTieu.MaMucTieu" class="form-label">Tên mục tiêu</label>
+                                                <input id="sua-ten-@mucTieu.MaMucTieu" type="text" class="form-control" name="TenMucTieu"
+                                                       value="@mucTieu.TenMucTieu" maxlength="150" required />
+                                            </div>
+                                            <div class="col-sm-4">
+                                                <label for="sua-tien-@mucTieu.MaMucTieu" class="form-label">Số tiền cần đạt (VNĐ)</label>
+                                                <input id="sua-tien-@mucTieu.MaMucTieu" type="number" class="form-control" name="SoTienMucTieu"
+                                                       value="@mucTieu.SoTienMucTieu.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                                       min="0.01" step="0.01" required />
+                                            </div>
+                                            <div class="col-sm-3 d-flex gap-2">
+                                                <button type="submit" class="btn btn-primary flex-grow-1"><i class="fa-solid fa-check"></i> Lưu</button>
+                                                <button type="button" class="btn btn-light" onclick="toggleSuaMucTieu(@mucTieu.MaMucTieu)">Hủy</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                }
                             </article>
                         </div>
                     }
@@ -275,7 +331,7 @@
                                 <tbody>
                                     @foreach (var dong in Model.LichSu)
                                     {
-                                        // Giữ lại logic check âm/dương để phòng trường hợp có dữ liệu rút cũ trong DB
+                                        // Số âm = rút về tổng tiền, số dương = tích lũy
                                         bool rut = dong.SoTien < 0;
                                         <tr>
                                             <td>@dong.NgayGiaoDich.ToString("dd/MM/yyyy HH:mm:ss", vi)</td>
@@ -327,5 +383,11 @@
             </div>
         </div>
     </footer>
+    <script>
+        function toggleSuaMucTieu(id) {
+            var el = document.getElementById('sua-muc-tieu-' + id);
+            if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+        }
+    </script>
 </body>
 </html>

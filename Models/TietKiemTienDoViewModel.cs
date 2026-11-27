@@ -54,3 +54,15 @@ public sealed class NapRutTietKiemInput
     public string? SoTien { get; set; }
     public string? GhiChu { get; set; }
 }
+
+public sealed class SuaMucTieuInput
+{
+    public int MaMucTieu { get; set; }
+    public string? TenMucTieu { get; set; }
+    public string? SoTienMucTieu { get; set; }
+}
+
+public sealed class XoaMucTieuInput
+{
+    public int MaMucTieu { get; set; }
+}
