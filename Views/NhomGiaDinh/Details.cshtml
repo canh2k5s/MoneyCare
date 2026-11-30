@@ -2,6 +2,7 @@
 @{
     Layout = null;
     ViewData["Title"] = $"Chi tiết nhóm - {Model.TenNhom}";
+    int currentUserId = ViewBag.CurrentUserId != null ? (int)ViewBag.CurrentUserId : 0;
     bool laTruongNhom = ViewBag.LaTruongNhom != null && (bool)ViewBag.LaTruongNhom;
     var thanhViens = Model.ThanhVienGiaDinhs?
         .OrderByDescending(tv => tv.VaiTro == "TruongNhom")
@@ -95,21 +96,66 @@
 
             @if (laTruongNhom)
             {
-                <div class="box mb-4">
-                    <h2 class="h5 fw-bold mb-3"><i class="fa-solid fa-user-plus text-primary me-2"></i>Mời thành viên tham gia nhóm</h2>
-                    <form asp-controller="NhomGiaDinh" asp-action="MoiThanhVien" method="post" class="row g-3 align-items-end">
+                <div class="row g-4 mb-4">
+                    <div class="col-lg-6">
+                        <div class="box h-100">
+                            <h2 class="h5 fw-bold mb-3"><i class="fa-solid fa-paper-plane text-primary me-2"></i>Mời thành viên (chờ xác nhận)</h2>
+                            <form asp-controller="NhomGiaDinh" asp-action="MoiThanhVien" method="post" class="row g-3 align-items-end">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                <div class="col-sm-8">
+                                    <label for="moiEmailHoacUserName" class="form-label fw-semibold">Email hoặc Tên đăng nhập</label>
+                                    <input type="text" id="moiEmailHoacUserName" name="emailHoacUserName" class="form-control"
+                                           placeholder="Nhập email hoặc username..." required />
+                                </div>
+                                <div class="col-sm-4">
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="fa-solid fa-paper-plane me-1"></i> Gửi lời mời
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-6">
+                        <div class="box h-100">
+                            <h2 class="h5 fw-bold mb-3"><i class="fa-solid fa-user-plus text-success me-2"></i>Thêm thành viên trực tiếp</h2>
+                            <form asp-controller="NhomGiaDinh" asp-action="ThemThanhVien" method="post" class="row g-3 align-items-end">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                <div class="col-sm-5">
+                                    <label for="themEmailHoacUserName" class="form-label fw-semibold">Email / Username</label>
+                                    <input type="text" id="themEmailHoacUserName" name="emailHoacUserName" class="form-control"
+                                           placeholder="Nhập email hoặc username..." required />
+                                </div>
+                                <div class="col-sm-4">
+                                    <label for="themQuyenChiaSe" class="form-label fw-semibold">Quyền chia sẻ</label>
+                                    <select id="themQuyenChiaSe" name="quyenChiaSe" class="form-select">
+                                        <option value="RiengTu" selected>Riêng tư</option>
+                                        <option value="TongHop">Tổng hợp</option>
+                                        <option value="ChiTiet">Chi tiết</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-3">
+                                    <button type="submit" class="btn btn-success w-100">
+                                        <i class="fa-solid fa-plus me-1"></i> Thêm
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="mb-4 text-end">
+                    <form asp-controller="NhomGiaDinh" asp-action="RoiNhom" method="post"
+                          onsubmit="return confirm('Bạn có chắc chắn muốn rời khỏi nhóm gia đình này?');">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="maNhom" value="@Model.MaNhom" />
-                        <div class="col-md-8">
-                            <label for="emailHoacUserName" class="form-label fw-semibold">Email hoặc Tên đăng nhập</label>
-                            <input type="text" id="emailHoacUserName" name="emailHoacUserName" class="form-control"
-                                   placeholder="Nhập email hoặc username người dùng MoneyCare..." required />
-                        </div>
-                        <div class="col-md-4">
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="fa-solid fa-paper-plane me-1"></i> Gửi lời mời
-                            </button>
-                        </div>
+                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                            <i class="fa-solid fa-right-from-bracket me-1"></i> Rời khỏi nhóm
+                        </button>
                     </form>
                 </div>
             }
@@ -127,6 +173,10 @@
                                 <th>Trạng thái</th>
                                 <th>Ngày mời</th>
                                 <th>Ngày tham gia</th>
+                                @if (laTruongNhom)
+                                {
+                                    <th class="text-end">Thao tác</th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -162,6 +212,27 @@
                                     </td>
                                     <td>@tv.NgayMoi.ToString("dd/MM/yyyy HH:mm")</td>
                                     <td>@(tv.NgayThamGia?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                    @if (laTruongNhom)
+                                    {
+                                        <td class="text-end">
+                                            @if (tv.UserId != Model.NguoiTaoId && tv.UserId != currentUserId)
+                                            {
+                                                <form asp-controller="NhomGiaDinh" asp-action="XoaThanhVien" method="post" class="d-inline"
+                                                      onsubmit="return confirm('Bạn có chắc chắn muốn xóa thành viên này khỏi nhóm?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                                    <input type="hidden" name="maThanhVien" value="@tv.MaThanhVien" />
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                        <i class="fa-solid fa-user-minus me-1"></i> Xóa
+                                                    </button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted small">-</span>
+                                            }
+                                        </td>
+                                    }
                                 </tr>
                             }
                         </tbody>
