@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MoneyCare.Data;
 using MoneyCare.Models;
+using MoneyCare.Services;
 
 namespace MoneyCare.Controllers
 {
@@ -9,10 +10,12 @@ namespace MoneyCare.Controllers
     public class NhomGiaDinhController : Controller
     {
         private readonly MoneyCareContext _context;
+        private readonly NhomGiaDinhAccessService _accessService;
 
-        public NhomGiaDinhController(MoneyCareContext context)
+        public NhomGiaDinhController(MoneyCareContext context, NhomGiaDinhAccessService accessService)
         {
             _context = context;
+            _accessService = accessService;
         }
 
         private int? GetCurrentUserId()
@@ -142,15 +145,17 @@ namespace MoneyCare.Controllers
             if (userId == null)
                 return RedirectToAction("Login", "Account");
 
-            var nhom = await _context.NhomGiaDinh
-                .Include(n => n.ThanhVienGiaDinhs)
-                .FirstOrDefaultAsync(n => n.MaNhom == id &&
-                    (n.NguoiTaoId == userId.Value ||
-                     n.ThanhVienGiaDinhs!.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia")), ct);
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(id, userId.Value, ct);
+            if (!quyen.CoQuyenSuaNhom)
+            {
+                TempData["NhomError"] = "Bạn không có quyền truy cập hoặc chỉnh sửa nhóm gia đình này.";
+                return RedirectToAction(nameof(Index));
+            }
 
+            var nhom = await _context.NhomGiaDinh.FirstOrDefaultAsync(n => n.MaNhom == id, ct);
             if (nhom == null)
             {
-                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc chỉ trưởng nhóm mới có quyền chỉnh sửa.";
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -169,15 +174,17 @@ namespace MoneyCare.Controllers
             if (id != model.MaNhom)
                 return BadRequest();
 
-            var nhom = await _context.NhomGiaDinh
-                .Include(n => n.ThanhVienGiaDinhs)
-                .FirstOrDefaultAsync(n => n.MaNhom == id &&
-                    (n.NguoiTaoId == userId.Value ||
-                     n.ThanhVienGiaDinhs!.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia")), ct);
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(id, userId.Value, ct);
+            if (!quyen.CoQuyenSuaNhom)
+            {
+                TempData["NhomError"] = "Bạn không có quyền chỉnh sửa nhóm gia đình này.";
+                return RedirectToAction(nameof(Index));
+            }
 
+            var nhom = await _context.NhomGiaDinh.FirstOrDefaultAsync(n => n.MaNhom == id, ct);
             if (nhom == null)
             {
-                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc chỉ trưởng nhóm mới có quyền chỉnh sửa.";
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -223,12 +230,17 @@ namespace MoneyCare.Controllers
             if (userId == null)
                 return RedirectToAction("Login", "Account");
 
-            var nhom = await _context.NhomGiaDinh
-                .FirstOrDefaultAsync(n => n.MaNhom == id && n.NguoiTaoId == userId.Value, ct);
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(id, userId.Value, ct);
+            if (!quyen.CoQuyenXoaNhom)
+            {
+                TempData["NhomError"] = "Chỉ người tạo nhóm mới có quyền xóa nhóm gia đình này.";
+                return RedirectToAction(nameof(Index));
+            }
 
+            var nhom = await _context.NhomGiaDinh.FirstOrDefaultAsync(n => n.MaNhom == id, ct);
             if (nhom == null)
             {
-                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc bạn không có quyền xóa.";
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -248,28 +260,43 @@ namespace MoneyCare.Controllers
             if (userId == null)
                 return RedirectToAction("Login", "Account");
 
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(id, userId.Value, ct);
+            if (!quyen.CoQuyenXemNhom)
+            {
+                TempData["NhomError"] = "Bạn không có quyền truy cập vào nhóm gia đình này.";
+                return RedirectToAction(nameof(Index));
+            }
+
             var nhom = await _context.NhomGiaDinh
                 .AsNoTracking()
                 .Include(n => n.NguoiTao)
                 .Include(n => n.ThanhVienGiaDinhs!)
                     .ThenInclude(tv => tv.NguoiDung)
-                .FirstOrDefaultAsync(n => n.MaNhom == id &&
-                    (n.NguoiTaoId == userId.Value ||
-                     n.ThanhVienGiaDinhs!.Any(tv => tv.UserId == userId.Value && tv.TrangThai == "DaThamGia")), ct);
+                .FirstOrDefaultAsync(n => n.MaNhom == id, ct);
 
             if (nhom == null)
             {
-                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc bạn không thuộc nhóm này.";
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
                 return RedirectToAction(nameof(Index));
             }
 
-            bool laTruongNhom = nhom.NguoiTaoId == userId.Value ||
-                (nhom.ThanhVienGiaDinhs?.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia") ?? false);
-
             ViewBag.CurrentUserId = userId.Value;
-            ViewBag.LaTruongNhom = laTruongNhom;
+            ViewBag.LaTruongNhom = quyen.LaTruongNhom;
+            ViewBag.QuyenTruyCap = quyen;
 
             return View(nhom);
+        }
+
+        // GET: /NhomGiaDinh/KiemTraQuyen?maNhom=1
+        [HttpGet]
+        public async Task<IActionResult> KiemTraQuyen(int maNhom, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return Unauthorized(new { thongBao = "Vui lòng đăng nhập để kiểm tra quyền truy cập nhóm." });
+
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(maNhom, userId.Value, ct);
+            return Json(quyen);
         }
 
         // POST: /NhomGiaDinh/MoiThanhVien
@@ -281,23 +308,18 @@ namespace MoneyCare.Controllers
             if (userId == null)
                 return RedirectToAction("Login", "Account");
 
-            var nhom = await _context.NhomGiaDinh
-                .Include(n => n.ThanhVienGiaDinhs)
-                .FirstOrDefaultAsync(n => n.MaNhom == maNhom, ct);
-
-            if (nhom == null)
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(maNhom, userId.Value, ct);
+            if (!quyen.NhomTonTai)
             {
                 TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
                 return RedirectToAction(nameof(Index));
             }
 
-            bool laTruongNhom = nhom.NguoiTaoId == userId.Value ||
-                (nhom.ThanhVienGiaDinhs?.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia") ?? false);
-
-            if (!laTruongNhom)
+            if (!quyen.CoQuyenQuanLyThanhVien)
             {
-                TempData["NhomError"] = "Chỉ trưởng nhóm mới có quyền mời thành viên tham gia.";
-                return RedirectToAction(nameof(Details), new { id = maNhom });
+                TempData["NhomError"] = "Bạn không có quyền mời thành viên vào nhóm gia đình này.";
+                return RedirectToAction(quyen.CoQuyenXemNhom ? nameof(Details) : nameof(Index),
+                    quyen.CoQuyenXemNhom ? new { id = maNhom } : null);
             }
 
             string keyword = (emailHoacUserName ?? string.Empty).Trim();
@@ -441,23 +463,18 @@ namespace MoneyCare.Controllers
             if (userId == null)
                 return RedirectToAction("Login", "Account");
 
-            var nhom = await _context.NhomGiaDinh
-                .Include(n => n.ThanhVienGiaDinhs)
-                .FirstOrDefaultAsync(n => n.MaNhom == maNhom, ct);
-
-            if (nhom == null)
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(maNhom, userId.Value, ct);
+            if (!quyen.NhomTonTai)
             {
                 TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
                 return RedirectToAction(nameof(Index));
             }
 
-            bool laTruongNhom = nhom.NguoiTaoId == userId.Value ||
-                (nhom.ThanhVienGiaDinhs?.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia") ?? false);
-
-            if (!laTruongNhom)
+            if (!quyen.CoQuyenQuanLyThanhVien)
             {
-                TempData["NhomError"] = "Chỉ trưởng nhóm mới có quyền thêm thành viên vào nhóm.";
-                return RedirectToAction(nameof(Details), new { id = maNhom });
+                TempData["NhomError"] = "Bạn không có quyền thêm thành viên vào nhóm gia đình này.";
+                return RedirectToAction(quyen.CoQuyenXemNhom ? nameof(Details) : nameof(Index),
+                    quyen.CoQuyenXemNhom ? new { id = maNhom } : null);
             }
 
             string keyword = (emailHoacUserName ?? string.Empty).Trim();
@@ -533,23 +550,27 @@ namespace MoneyCare.Controllers
             if (userId == null)
                 return RedirectToAction("Login", "Account");
 
-            var nhom = await _context.NhomGiaDinh
-                .Include(n => n.ThanhVienGiaDinhs)
-                .FirstOrDefaultAsync(n => n.MaNhom == maNhom, ct);
-
-            if (nhom == null)
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(maNhom, userId.Value, ct);
+            if (!quyen.NhomTonTai)
             {
                 TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
                 return RedirectToAction(nameof(Index));
             }
 
-            bool laTruongNhom = nhom.NguoiTaoId == userId.Value ||
-                (nhom.ThanhVienGiaDinhs?.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia") ?? false);
-
-            if (!laTruongNhom)
+            if (!quyen.CoQuyenQuanLyThanhVien)
             {
-                TempData["NhomError"] = "Chỉ trưởng nhóm mới có quyền xóa thành viên khỏi nhóm.";
-                return RedirectToAction(nameof(Details), new { id = maNhom });
+                TempData["NhomError"] = "Bạn không có quyền xóa thành viên khỏi nhóm gia đình này.";
+                return RedirectToAction(quyen.CoQuyenXemNhom ? nameof(Details) : nameof(Index),
+                    quyen.CoQuyenXemNhom ? new { id = maNhom } : null);
+            }
+
+            var nhom = await _context.NhomGiaDinh
+                .AsNoTracking()
+                .FirstOrDefaultAsync(n => n.MaNhom == maNhom, ct);
+            if (nhom == null)
+            {
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
+                return RedirectToAction(nameof(Index));
             }
 
             var thanhVien = await _context.ThanhVienGiaDinh
@@ -638,23 +659,27 @@ namespace MoneyCare.Controllers
                 return RedirectToAction(nameof(Details), new { id = maNhom });
             }
 
-            var nhom = await _context.NhomGiaDinh
-                .Include(n => n.ThanhVienGiaDinhs)
-                .FirstOrDefaultAsync(n => n.MaNhom == maNhom, ct);
-
-            if (nhom == null)
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(maNhom, userId.Value, ct);
+            if (!quyen.NhomTonTai)
             {
                 TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
                 return RedirectToAction(nameof(Index));
             }
 
-            bool laTruongNhom = nhom.NguoiTaoId == userId.Value ||
-                (nhom.ThanhVienGiaDinhs?.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia") ?? false);
-
-            if (!laTruongNhom)
+            if (!quyen.CoQuyenPhanQuyen)
             {
-                TempData["NhomError"] = "Chỉ trưởng nhóm mới có quyền phân quyền vai trò thành viên.";
-                return RedirectToAction(nameof(Details), new { id = maNhom });
+                TempData["NhomError"] = "Bạn không có quyền phân quyền vai trò trong nhóm gia đình này.";
+                return RedirectToAction(quyen.CoQuyenXemNhom ? nameof(Details) : nameof(Index),
+                    quyen.CoQuyenXemNhom ? new { id = maNhom } : null);
+            }
+
+            var nhom = await _context.NhomGiaDinh
+                .AsNoTracking()
+                .FirstOrDefaultAsync(n => n.MaNhom == maNhom, ct);
+            if (nhom == null)
+            {
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
+                return RedirectToAction(nameof(Index));
             }
 
             var thanhVien = await _context.ThanhVienGiaDinh
@@ -701,6 +726,13 @@ namespace MoneyCare.Controllers
             {
                 TempData["NhomError"] = "Quyền chia sẻ không hợp lệ.";
                 return RedirectToAction(nameof(Details), new { id = maNhom });
+            }
+
+            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(maNhom, userId.Value, ct);
+            if (!quyen.CoQuyenXemNhom)
+            {
+                TempData["NhomError"] = "Bạn không có quyền truy cập vào nhóm gia đình này.";
+                return RedirectToAction(nameof(Index));
             }
 
             var thanhVien = await _context.ThanhVienGiaDinh
