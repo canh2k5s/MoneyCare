@@ -143,11 +143,14 @@ namespace MoneyCare.Controllers
                 return RedirectToAction("Login", "Account");
 
             var nhom = await _context.NhomGiaDinh
-                .FirstOrDefaultAsync(n => n.MaNhom == id && n.NguoiTaoId == userId.Value, ct);
+                .Include(n => n.ThanhVienGiaDinhs)
+                .FirstOrDefaultAsync(n => n.MaNhom == id &&
+                    (n.NguoiTaoId == userId.Value ||
+                     n.ThanhVienGiaDinhs!.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia")), ct);
 
             if (nhom == null)
             {
-                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc bạn không có quyền chỉnh sửa.";
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc chỉ trưởng nhóm mới có quyền chỉnh sửa.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -167,11 +170,14 @@ namespace MoneyCare.Controllers
                 return BadRequest();
 
             var nhom = await _context.NhomGiaDinh
-                .FirstOrDefaultAsync(n => n.MaNhom == id && n.NguoiTaoId == userId.Value, ct);
+                .Include(n => n.ThanhVienGiaDinhs)
+                .FirstOrDefaultAsync(n => n.MaNhom == id &&
+                    (n.NguoiTaoId == userId.Value ||
+                     n.ThanhVienGiaDinhs!.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia")), ct);
 
             if (nhom == null)
             {
-                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc bạn không có quyền chỉnh sửa.";
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc chỉ trưởng nhóm mới có quyền chỉnh sửa.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -615,6 +621,102 @@ namespace MoneyCare.Controllers
 
             TempData["NhomSuccess"] = $"Bạn đã rời khỏi nhóm gia đình \"{nhom.TenNhom}\".";
             return RedirectToAction(nameof(Index));
+        }
+
+        // POST: /NhomGiaDinh/CapNhatVaiTro
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CapNhatVaiTro(int maNhom, int maThanhVien, string vaiTro, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            if (vaiTro is not ("TruongNhom" or "ThanhVien"))
+            {
+                TempData["NhomError"] = "Vai trò không hợp lệ. Chỉ chấp nhận Trưởng nhóm hoặc Thành viên.";
+                return RedirectToAction(nameof(Details), new { id = maNhom });
+            }
+
+            var nhom = await _context.NhomGiaDinh
+                .Include(n => n.ThanhVienGiaDinhs)
+                .FirstOrDefaultAsync(n => n.MaNhom == maNhom, ct);
+
+            if (nhom == null)
+            {
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            bool laTruongNhom = nhom.NguoiTaoId == userId.Value ||
+                (nhom.ThanhVienGiaDinhs?.Any(tv => tv.UserId == userId.Value && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia") ?? false);
+
+            if (!laTruongNhom)
+            {
+                TempData["NhomError"] = "Chỉ trưởng nhóm mới có quyền phân quyền vai trò thành viên.";
+                return RedirectToAction(nameof(Details), new { id = maNhom });
+            }
+
+            var thanhVien = await _context.ThanhVienGiaDinh
+                .Include(tv => tv.NguoiDung)
+                .FirstOrDefaultAsync(tv => tv.MaThanhVien == maThanhVien && tv.MaNhom == maNhom, ct);
+
+            if (thanhVien == null || thanhVien.TrangThai != "DaThamGia")
+            {
+                TempData["NhomError"] = "Chỉ có thể phân quyền cho thành viên đã tham gia nhóm.";
+                return RedirectToAction(nameof(Details), new { id = maNhom });
+            }
+
+            if (thanhVien.UserId == nhom.NguoiTaoId)
+            {
+                TempData["NhomError"] = "Không thể thay đổi vai trò của người tạo nhóm.";
+                return RedirectToAction(nameof(Details), new { id = maNhom });
+            }
+
+            if (thanhVien.UserId == userId.Value)
+            {
+                TempData["NhomError"] = "Bạn không thể tự thay đổi vai trò của chính mình.";
+                return RedirectToAction(nameof(Details), new { id = maNhom });
+            }
+
+            thanhVien.VaiTro = vaiTro;
+            await _context.SaveChangesAsync(ct);
+
+            string tenVaiTro = vaiTro == "TruongNhom" ? "Trưởng nhóm" : "Thành viên";
+            string tenThanhVien = thanhVien.NguoiDung?.HoTen ?? $"User #{thanhVien.UserId}";
+            TempData["NhomSuccess"] = $"Đã cập nhật vai trò của {tenThanhVien} thành {tenVaiTro}.";
+            return RedirectToAction(nameof(Details), new { id = maNhom });
+        }
+
+        // POST: /NhomGiaDinh/CapNhatQuyenChiaSe
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CapNhatQuyenChiaSe(int maNhom, string quyenChiaSe, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            if (quyenChiaSe is not ("RiengTu" or "TongHop" or "ChiTiet"))
+            {
+                TempData["NhomError"] = "Quyền chia sẻ không hợp lệ.";
+                return RedirectToAction(nameof(Details), new { id = maNhom });
+            }
+
+            var thanhVien = await _context.ThanhVienGiaDinh
+                .FirstOrDefaultAsync(tv => tv.MaNhom == maNhom && tv.UserId == userId.Value && tv.TrangThai == "DaThamGia", ct);
+
+            if (thanhVien == null)
+            {
+                TempData["NhomError"] = "Bạn không phải thành viên đang hoạt động của nhóm này.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            thanhVien.QuyenChiaSe = quyenChiaSe;
+            await _context.SaveChangesAsync(ct);
+
+            TempData["NhomSuccess"] = "Đã cập nhật quyền chia sẻ tài chính của bạn trong nhóm.";
+            return RedirectToAction(nameof(Details), new { id = maNhom });
         }
     }
 }

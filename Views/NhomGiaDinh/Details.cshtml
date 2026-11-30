@@ -160,6 +160,24 @@
                 </div>
             }
 
+            <div class="box mb-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <h2 class="h6 fw-bold mb-0"><i class="fa-solid fa-shield-halved text-primary me-2"></i>Phân quyền vai trò trong nhóm</h2>
+                    @if (laTruongNhom)
+                    {
+                        <span class="badge bg-primary">Vai trò của bạn: Trưởng nhóm</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Vai trò của bạn: Thành viên</span>
+                    }
+                </div>
+                <div class="small text-muted">
+                    <strong>Trưởng nhóm:</strong> Chỉnh sửa thông tin nhóm, mời/thêm/xóa thành viên, phân quyền vai trò (riêng người tạo nhóm có quyền xóa nhóm). &nbsp;|&nbsp;
+                    <strong>Thành viên:</strong> Xem thông tin nhóm, điều chỉnh quyền chia sẻ tài chính cá nhân và rời khỏi nhóm.
+                </div>
+            </div>
+
             <div class="box">
                 <h2 class="h5 fw-bold mb-3"><i class="fa-solid fa-people-group text-primary me-2"></i>Danh sách thành viên &amp; lời mời (@thanhViens.Count)</h2>
                 <div class="table-responsive">
@@ -183,10 +201,31 @@
                             @foreach (var tv in thanhViens)
                             {
                                 <tr>
-                                    <td class="fw-semibold">@(tv.NguoiDung?.HoTen ?? $"User #{tv.UserId}")</td>
+                                    <td class="fw-semibold">
+                                        @(tv.NguoiDung?.HoTen ?? $"User #{tv.UserId}")
+                                        @if (tv.UserId == Model.NguoiTaoId)
+                                        {
+                                            <span class="badge bg-info text-dark ms-1">Người tạo</span>
+                                        }
+                                    </td>
                                     <td>@(tv.NguoiDung?.Email ?? "-")</td>
                                     <td>
-                                        @if (tv.VaiTro == "TruongNhom")
+                                        @if (laTruongNhom && tv.TrangThai == "DaThamGia" && tv.UserId != Model.NguoiTaoId && tv.UserId != currentUserId)
+                                        {
+                                            <form asp-controller="NhomGiaDinh" asp-action="CapNhatVaiTro" method="post" class="d-flex align-items-center gap-1">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                                <input type="hidden" name="maThanhVien" value="@tv.MaThanhVien" />
+                                                <select name="vaiTro" class="form-select form-select-sm" style="width: auto;">
+                                                    <option value="TruongNhom" selected="@(tv.VaiTro == "TruongNhom")">Trưởng nhóm</option>
+                                                    <option value="ThanhVien" selected="@(tv.VaiTro == "ThanhVien")">Thành viên</option>
+                                                </select>
+                                                <button type="submit" class="btn btn-outline-primary btn-sm" title="Lưu vai trò">
+                                                    <i class="fa-solid fa-check"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                        else if (tv.VaiTro == "TruongNhom")
                                         {
                                             <span class="badge bg-primary">Trưởng nhóm</span>
                                         }
@@ -195,7 +234,27 @@
                                             <span class="badge bg-secondary">Thành viên</span>
                                         }
                                     </td>
-                                    <td>@tv.QuyenChiaSe</td>
+                                    <td>
+                                        @if (tv.UserId == currentUserId && tv.TrangThai == "DaThamGia")
+                                        {
+                                            <form asp-controller="NhomGiaDinh" asp-action="CapNhatQuyenChiaSe" method="post" class="d-flex align-items-center gap-1">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                                <select name="quyenChiaSe" class="form-select form-select-sm" style="width: auto;">
+                                                    <option value="RiengTu" selected="@(tv.QuyenChiaSe == "RiengTu")">Riêng tư</option>
+                                                    <option value="TongHop" selected="@(tv.QuyenChiaSe == "TongHop")">Tổng hợp</option>
+                                                    <option value="ChiTiet" selected="@(tv.QuyenChiaSe == "ChiTiet")">Chi tiết</option>
+                                                </select>
+                                                <button type="submit" class="btn btn-outline-success btn-sm" title="Lưu quyền chia sẻ">
+                                                    <i class="fa-solid fa-check"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span>@tv.QuyenChiaSe</span>
+                                        }
+                                    </td>
                                     <td>
                                         @if (tv.TrangThai == "DaThamGia")
                                         {

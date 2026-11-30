@@ -184,6 +184,7 @@
                     {
                         var soThanhVien = nhom.ThanhVienGiaDinhs?.Count(tv => tv.TrangThai == "DaThamGia") ?? 0;
                         bool laNguoiTao = nhom.NguoiTaoId == currentUserId;
+                        bool laTruongNhom = laNguoiTao || (nhom.ThanhVienGiaDinhs?.Any(tv => tv.UserId == currentUserId && tv.VaiTro == "TruongNhom" && tv.TrangThai == "DaThamGia") ?? false);
 
                         <div class="col-md-6 col-lg-4">
                             <div class="group-card">
@@ -192,7 +193,7 @@
                                         <div class="group-icon"><i class="fa-solid fa-house-user"></i></div>
                                         <div class="flex-grow-1">
                                             <h2 class="group-title">@nhom.TenNhom</h2>
-                                            @if (laNguoiTao)
+                                            @if (laTruongNhom)
                                             {
                                                 <span class="badge bg-primary mt-1">Trưởng nhóm</span>
                                             }
@@ -219,19 +220,22 @@
                                         <i class="fa-solid fa-eye me-1"></i> Chi tiết &amp; Thành viên
                                     </a>
 
-                                    @if (laNguoiTao)
+                                    @if (laTruongNhom)
                                     {
                                         <div class="d-flex gap-2">
                                             <a asp-controller="NhomGiaDinh" asp-action="Edit" asp-route-id="@nhom.MaNhom" class="btn btn-outline-warning btn-sm flex-grow-1">
                                                 <i class="fa-solid fa-pen-to-square"></i> Sửa
                                             </a>
-                                            <form asp-controller="NhomGiaDinh" asp-action="Delete" asp-route-id="@nhom.MaNhom" method="post" class="flex-grow-1"
-                                                  onsubmit="return confirm('Bạn có chắc chắn muốn xóa nhóm gia đình này không? Toàn bộ dữ liệu thành viên trong nhóm sẽ bị xóa.');">
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit" class="btn btn-outline-danger btn-sm w-100">
-                                                    <i class="fa-solid fa-trash"></i> Xóa
-                                                </button>
-                                            </form>
+                                            @if (laNguoiTao)
+                                            {
+                                                <form asp-controller="NhomGiaDinh" asp-action="Delete" asp-route-id="@nhom.MaNhom" method="post" class="flex-grow-1"
+                                                      onsubmit="return confirm('Bạn có chắc chắn muốn xóa nhóm gia đình này không? Toàn bộ dữ liệu thành viên trong nhóm sẽ bị xóa.');">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                                        <i class="fa-solid fa-trash"></i> Xóa
+                                                    </button>
+                                                </form>
+                                            }
                                         </div>
                                     }
                                 </div>
