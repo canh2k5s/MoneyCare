@@ -16,6 +16,7 @@ namespace MoneyCare.Data
         public DbSet<MucTieuTietKiem> MucTieuTietKiem { get; set; }
         public DbSet<LichSuTietKiem> LichSuTietKiem { get; set; }
         public DbSet<NganSach> NganSach { get; set; }
+        public DbSet<NhomGiaDinh> NhomGiaDinh { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -48,6 +49,16 @@ namespace MoneyCare.Data
                     n.Nam
                 })
                 .IsUnique();
+
+            modelBuilder.Entity<NhomGiaDinh>()
+                .HasIndex(n => n.MaMoi)
+                .IsUnique();
+
+            modelBuilder.Entity<NhomGiaDinh>()
+                .HasOne(n => n.NguoiTao)
+                .WithMany()
+                .HasForeignKey(n => n.NguoiTaoId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 }
