@@ -1,0 +1,228 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MoneyCare.Data;
+using MoneyCare.Models;
+
+namespace MoneyCare.Controllers
+{
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public class NhomGiaDinhController : Controller
+    {
+        private readonly MoneyCareContext _context;
+
+        public NhomGiaDinhController(MoneyCareContext context)
+        {
+            _context = context;
+        }
+
+        private int? GetCurrentUserId()
+        {
+            return HttpContext.Session.GetInt32("UserId");
+        }
+
+        // GET: /NhomGiaDinh
+        [HttpGet]
+        public async Task<IActionResult> Index(CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            var danhSachNhom = await _context.NhomGiaDinh
+                .AsNoTracking()
+                .Include(n => n.NguoiTao)
+                .Include(n => n.ThanhVienGiaDinhs)
+                .Where(n => n.NguoiTaoId == userId.Value ||
+                            n.ThanhVienGiaDinhs!.Any(tv => tv.UserId == userId.Value && tv.TrangThai == "DaThamGia"))
+                .OrderByDescending(n => n.NgayTao)
+                .ToListAsync(ct);
+
+            ViewBag.CurrentUserId = userId.Value;
+            return View(danhSachNhom);
+        }
+
+        // GET: /NhomGiaDinh/Create
+        [HttpGet]
+        public IActionResult Create()
+        {
+            if (GetCurrentUserId() == null)
+                return RedirectToAction("Login", "Account");
+
+            return View(new NhomGiaDinh());
+        }
+
+        // POST: /NhomGiaDinh/Create
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(NhomGiaDinh model, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            model.TenNhom = (model.TenNhom ?? string.Empty).Trim();
+            model.MoTa = string.IsNullOrWhiteSpace(model.MoTa) ? null : model.MoTa.Trim();
+
+            ModelState.Remove(nameof(NhomGiaDinh.NguoiTaoId));
+            ModelState.Remove(nameof(NhomGiaDinh.NguoiTao));
+            ModelState.Remove(nameof(NhomGiaDinh.ThanhVienGiaDinhs));
+
+            if (string.IsNullOrWhiteSpace(model.TenNhom))
+            {
+                ModelState.AddModelError(nameof(NhomGiaDinh.TenNhom), "Vui lòng nhập tên nhóm gia đình.");
+            }
+            else if (model.TenNhom.Length > 100)
+            {
+                ModelState.AddModelError(nameof(NhomGiaDinh.TenNhom), "Tên nhóm không được vượt quá 100 ký tự.");
+            }
+
+            if (model.MoTa != null && model.MoTa.Length > 255)
+            {
+                ModelState.AddModelError(nameof(NhomGiaDinh.MoTa), "Mô tả không được vượt quá 255 ký tự.");
+            }
+
+            if (!ModelState.IsValid)
+                return View(model);
+
+            DateTime now = DateTime.Now;
+            var nhomMoi = new NhomGiaDinh
+            {
+                TenNhom = model.TenNhom,
+                MoTa = model.MoTa,
+                NguoiTaoId = userId.Value,
+                NgayTao = now
+            };
+
+            await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+            try
+            {
+                _context.NhomGiaDinh.Add(nhomMoi);
+                await _context.SaveChangesAsync(ct);
+
+                var truongNhom = new ThanhVienGiaDinh
+                {
+                    MaNhom = nhomMoi.MaNhom,
+                    UserId = userId.Value,
+                    VaiTro = "TruongNhom",
+                    TrangThai = "DaThamGia",
+                    QuyenChiaSe = "ChiTiet",
+                    NgayMoi = now,
+                    NgayThamGia = now
+                };
+
+                _context.ThanhVienGiaDinh.Add(truongNhom);
+                await _context.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                TempData["NhomError"] = "Không thể tạo nhóm gia đình. Vui lòng thử lại.";
+                return View(model);
+            }
+
+            TempData["NhomSuccess"] = $"Đã tạo nhóm gia đình \"{nhomMoi.TenNhom}\" thành công.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // GET: /NhomGiaDinh/Edit/5
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            var nhom = await _context.NhomGiaDinh
+                .FirstOrDefaultAsync(n => n.MaNhom == id && n.NguoiTaoId == userId.Value, ct);
+
+            if (nhom == null)
+            {
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc bạn không có quyền chỉnh sửa.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            return View(nhom);
+        }
+
+        // POST: /NhomGiaDinh/Edit/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, NhomGiaDinh model, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            if (id != model.MaNhom)
+                return BadRequest();
+
+            var nhom = await _context.NhomGiaDinh
+                .FirstOrDefaultAsync(n => n.MaNhom == id && n.NguoiTaoId == userId.Value, ct);
+
+            if (nhom == null)
+            {
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc bạn không có quyền chỉnh sửa.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            model.TenNhom = (model.TenNhom ?? string.Empty).Trim();
+            model.MoTa = string.IsNullOrWhiteSpace(model.MoTa) ? null : model.MoTa.Trim();
+
+            ModelState.Remove(nameof(NhomGiaDinh.NguoiTaoId));
+            ModelState.Remove(nameof(NhomGiaDinh.NguoiTao));
+            ModelState.Remove(nameof(NhomGiaDinh.ThanhVienGiaDinhs));
+
+            if (string.IsNullOrWhiteSpace(model.TenNhom))
+            {
+                ModelState.AddModelError(nameof(NhomGiaDinh.TenNhom), "Vui lòng nhập tên nhóm gia đình.");
+            }
+            else if (model.TenNhom.Length > 100)
+            {
+                ModelState.AddModelError(nameof(NhomGiaDinh.TenNhom), "Tên nhóm không được vượt quá 100 ký tự.");
+            }
+
+            if (model.MoTa != null && model.MoTa.Length > 255)
+            {
+                ModelState.AddModelError(nameof(NhomGiaDinh.MoTa), "Mô tả không được vượt quá 255 ký tự.");
+            }
+
+            if (!ModelState.IsValid)
+                return View(model);
+
+            nhom.TenNhom = model.TenNhom;
+            nhom.MoTa = model.MoTa;
+
+            await _context.SaveChangesAsync(ct);
+
+            TempData["NhomSuccess"] = $"Đã cập nhật nhóm gia đình \"{nhom.TenNhom}\" thành công.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // POST: /NhomGiaDinh/Delete/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(int id, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            var nhom = await _context.NhomGiaDinh
+                .FirstOrDefaultAsync(n => n.MaNhom == id && n.NguoiTaoId == userId.Value, ct);
+
+            if (nhom == null)
+            {
+                TempData["NhomError"] = "Không tìm thấy nhóm gia đình hoặc bạn không có quyền xóa.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            string tenNhom = nhom.TenNhom;
+            _context.NhomGiaDinh.Remove(nhom);
+            await _context.SaveChangesAsync(ct);
+
+            TempData["NhomSuccess"] = $"Đã xóa nhóm gia đình \"{tenNhom}\".";
+            return RedirectToAction(nameof(Index));
+        }
+    }
+}
