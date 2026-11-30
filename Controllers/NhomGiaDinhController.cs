@@ -37,7 +37,16 @@ namespace MoneyCare.Controllers
                 .OrderByDescending(n => n.NgayTao)
                 .ToListAsync(ct);
 
+            var loiMoiChoXacNhan = await _context.ThanhVienGiaDinh
+                .AsNoTracking()
+                .Include(tv => tv.NhomGiaDinh)
+                    .ThenInclude(n => n!.NguoiTao)
+                .Where(tv => tv.UserId == userId.Value && tv.TrangThai == "ChoXacNhan")
+                .OrderByDescending(tv => tv.NgayMoi)
+                .ToListAsync(ct);
+
             ViewBag.CurrentUserId = userId.Value;
+            ViewBag.LoiMoiChoXacNhan = loiMoiChoXacNhan;
             return View(danhSachNhom);
         }
 
@@ -350,6 +359,71 @@ namespace MoneyCare.Controllers
 
             TempData["NhomSuccess"] = $"Đã gửi lời mời tham gia nhóm tới {nguoiDuocMoi.HoTen} ({nguoiDuocMoi.Email}).";
             return RedirectToAction(nameof(Details), new { id = maNhom });
+        }
+
+        // POST: /NhomGiaDinh/ChapNhanLoiMoi
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChapNhanLoiMoi(int maThanhVien, string? quyenChiaSe, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            var loiMoi = await _context.ThanhVienGiaDinh
+                .Include(tv => tv.NhomGiaDinh)
+                .FirstOrDefaultAsync(tv => tv.MaThanhVien == maThanhVien
+                    && tv.UserId == userId.Value
+                    && tv.TrangThai == "ChoXacNhan", ct);
+
+            if (loiMoi == null)
+            {
+                TempData["NhomError"] = "Không tìm thấy lời mời đang chờ xác nhận.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            string quyenHopLe = quyenChiaSe is ("RiengTu" or "TongHop" or "ChiTiet")
+                ? quyenChiaSe
+                : "RiengTu";
+
+            loiMoi.TrangThai = "DaThamGia";
+            loiMoi.QuyenChiaSe = quyenHopLe;
+            loiMoi.NgayThamGia = DateTime.Now;
+
+            await _context.SaveChangesAsync(ct);
+
+            TempData["NhomSuccess"] = $"Bạn đã tham gia nhóm gia đình \"{loiMoi.NhomGiaDinh?.TenNhom}\" thành công.";
+            return RedirectToAction(nameof(Details), new { id = loiMoi.MaNhom });
+        }
+
+        // POST: /NhomGiaDinh/TuChoiLoiMoi
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> TuChoiLoiMoi(int maThanhVien, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
+
+            var loiMoi = await _context.ThanhVienGiaDinh
+                .Include(tv => tv.NhomGiaDinh)
+                .FirstOrDefaultAsync(tv => tv.MaThanhVien == maThanhVien
+                    && tv.UserId == userId.Value
+                    && tv.TrangThai == "ChoXacNhan", ct);
+
+            if (loiMoi == null)
+            {
+                TempData["NhomError"] = "Không tìm thấy lời mời đang chờ xác nhận.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            loiMoi.TrangThai = "TuChoi";
+            loiMoi.NgayThamGia = null;
+
+            await _context.SaveChangesAsync(ct);
+
+            TempData["NhomSuccess"] = $"Bạn đã từ chối lời mời tham gia nhóm \"{loiMoi.NhomGiaDinh?.TenNhom}\".";
+            return RedirectToAction(nameof(Index));
         }
     }
 }

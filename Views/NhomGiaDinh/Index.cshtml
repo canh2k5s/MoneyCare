@@ -3,6 +3,8 @@
     Layout = null;
     ViewData["Title"] = "Nhóm gia đình";
     int currentUserId = ViewBag.CurrentUserId != null ? (int)ViewBag.CurrentUserId : 0;
+    var loiMoiChoXacNhan = ViewBag.LoiMoiChoXacNhan as List<MoneyCare.Models.ThanhVienGiaDinh>
+        ?? new List<MoneyCare.Models.ThanhVienGiaDinh>();
 }
 
 <!DOCTYPE html>
@@ -110,6 +112,58 @@
             @if (TempData["NhomError"] is string loi)
             {
                 <div class="alert alert-danger" role="alert">@loi</div>
+            }
+
+            @if (loiMoiChoXacNhan.Any())
+            {
+                <div class="box mb-4 border-warning">
+                    <h2 class="h5 fw-bold mb-3 text-warning-emphasis">
+                        <i class="fa-solid fa-envelope-open-text text-warning me-2"></i>
+                        Lời mời tham gia nhóm đang chờ xác nhận (@loiMoiChoXacNhan.Count)
+                    </h2>
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var loiMoi in loiMoiChoXacNhan)
+                        {
+                            <div class="p-3 rounded-3 border bg-light d-flex justify-content-between align-items-center flex-wrap gap-3">
+                                <div>
+                                    <div class="fw-bold fs-6">@(loiMoi.NhomGiaDinh?.TenNhom ?? $"Nhóm #{loiMoi.MaNhom}")</div>
+                                    <div class="text-muted small">
+                                        Người mời: <strong>@(loiMoi.NhomGiaDinh?.NguoiTao?.HoTen ?? "Không rõ")</strong>
+                                        &middot; Ngày mời: @loiMoi.NgayMoi.ToString("dd/MM/yyyy HH:mm")
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(loiMoi.NhomGiaDinh?.MoTa))
+                                    {
+                                        <div class="text-secondary small mt-1">@loiMoi.NhomGiaDinh.MoTa</div>
+                                    }
+                                </div>
+
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <form asp-controller="NhomGiaDinh" asp-action="ChapNhanLoiMoi" method="post" class="d-flex align-items-center gap-2">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="maThanhVien" value="@loiMoi.MaThanhVien" />
+                                        <select name="quyenChiaSe" class="form-select form-select-sm" style="width: auto;" title="Chọn quyền chia sẻ tài chính">
+                                            <option value="RiengTu" selected>Riêng tư</option>
+                                            <option value="TongHop">Tổng hợp</option>
+                                            <option value="ChiTiet">Chi tiết</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-success btn-sm">
+                                            <i class="fa-solid fa-check me-1"></i> Chấp nhận
+                                        </button>
+                                    </form>
+
+                                    <form asp-controller="NhomGiaDinh" asp-action="TuChoiLoiMoi" method="post"
+                                          onsubmit="return confirm('Bạn có chắc chắn muốn từ chối lời mời tham gia nhóm này?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="maThanhVien" value="@loiMoi.MaThanhVien" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                            <i class="fa-solid fa-xmark me-1"></i> Từ chối
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
             }
 
             @if (Model == null || !Model.Any())
