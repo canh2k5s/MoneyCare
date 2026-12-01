@@ -1,0 +1,38 @@
+@model int
+@{
+    Layout = null;
+    ViewData["Title"] = "Không có quyền truy cập";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - MoneyCare</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f4f7fc; color: #172554; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+        .denied-card { max-width: 520px; width: 100%; background: white; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; box-shadow: 0 6px 24px rgba(15, 23, 42, .06); text-align: center; }
+        .denied-icon { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 16px; background: #fee2e2; color: #dc2626; display: grid; place-items: center; font-size: 28px; }
+    </style>
+</head>
+<body>
+    <div class="denied-card">
+        <div class="denied-icon"><i class="fa-solid fa-lock"></i></div>
+        <h1 class="h4 fw-bold mb-2">Không được phép xem dữ liệu tài chính</h1>
+        <p class="text-muted mb-4">
+            Bạn không có quyền truy cập dữ liệu tài chính này. Chủ tài khoản có thể đang để chế độ <strong>Riêng tư</strong>,
+            đã <strong>thu hồi quyền chia sẻ</strong>, hoặc bạn không thuộc cùng nhóm gia đình.
+        </p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+            <a asp-controller="ChiaSeGiaDinh" asp-action="Index" asp-route-maNhom="@(Model > 0 ? Model : (int?)null)" class="btn btn-primary">
+                <i class="fa-solid fa-arrow-left me-1"></i> Quay lại Chia sẻ tài chính
+            </a>
+            <a asp-controller="NhomGiaDinh" asp-action="Index" class="btn btn-outline-secondary">
+                Nhóm gia đình
+            </a>
+        </div>
+    </div>
+</body>
+</html>

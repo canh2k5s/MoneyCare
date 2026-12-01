@@ -1,0 +1,191 @@
+@model MoneyCare.Models.XemChiaSeVm
+@{
+    Layout = null;
+    ViewData["Title"] = "Dữ liệu tài chính được chia sẻ";
+    string FormatTien(decimal so) => so.ToString("#,0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " ₫";
+    string TenCheDo = Model.CheDo == "ChiTiet" ? "Chi tiết giao dịch" : "Tổng hợp thu chi";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - MoneyCare</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f4f7fc; color: #172554; display: flex; flex-direction: column; min-height: 100vh; }
+        .app { display: flex; flex: 1; }
+        .top-header { display: flex; justify-content: space-between; align-items: center; height: 70px; padding: 0 32px; background: white; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; }
+        .brand-top { font-size: 24px; font-weight: 750; color: #2563eb; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+        .user-menu { display: flex; align-items: center; gap: 15px; }
+        .user-name { color: #334155; font-weight: 600; font-size: 15px; }
+        .user-name i { color: #2563eb; margin-right: 5px; font-size: 18px; }
+        .btn-logout { border: 1px solid #2563eb; color: #2563eb; background: transparent; padding: 8px 16px; border-radius: 8px; font-weight: 650; font-size: 14px; text-decoration: none; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
+        .btn-logout:hover { background: #2563eb; color: white; }
+        .sidebar { width: 250px; flex-shrink: 0; padding: 25px 16px; background: linear-gradient(180deg, #172f59, #1e40af); color: white; }
+        .brand { display: flex; align-items: center; gap: 12px; margin: 0 0 38px; padding: 0 8px; color: white; text-decoration: none; font-size: 22px; font-weight: 750; }
+        .brand-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: #10b981; font-size: 20px; }
+        .nav a { display: flex; align-items: center; gap: 14px; padding: 13px 14px; margin-bottom: 7px; border-radius: 10px; color: #dbeafe; text-decoration: none; font-size: 15px; transition: .2s; }
+        .nav a i { width: 21px; text-align: center; font-size: 17px; }
+        .nav a:hover, .nav a.active { background: #3565c5; color: white; }
+        .nav a.active { box-shadow: inset 4px 0 #fbbf24; }
+        .main { flex: 1; min-width: 0; padding: 32px 36px; }
+        .box { background: white; border: 1px solid #e2e8f0; border-radius: 15px; padding: 22px; box-shadow: 0 3px 12px rgba(15, 23, 42, .04); }
+        @@media (max-width: 650px) {
+            .sidebar { width: 75px; padding: 20px 9px; }
+            .brand { justify-content: center; padding: 0; }
+            .brand-text, .nav a span { display: none; }
+            .nav a { justify-content: center; padding: 13px 5px; }
+            .main { padding: 18px 12px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="top-header">
+        <a class="brand-top" asp-controller="Home" asp-action="Index">
+            <i class="fa-solid fa-wallet"></i> MoneyCare
+        </a>
+        <div class="user-menu">
+            <span class="user-name"><i class="fa-solid fa-circle-user"></i> Xin chào, @(Context.Session.GetString("HoTen") ?? "Người dùng")</span>
+            <a href="/Account/Logout" class="btn-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Đăng xuất</a>
+        </div>
+    </header>
+
+    <div class="app">
+        @await Html.PartialAsync("_Sidebar", "ChiaSeTaiChinh")
+
+        <main class="main">
+            <div class="mb-3">
+                <a class="text-decoration-none text-secondary" asp-action="Index" asp-route-maNhom="@Model.MaNhom">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Trở lại nhóm @Model.TenNhom
+                </a>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+                <div>
+                    <h1 class="h3 fw-bold mb-1">
+                        @(Model.LaDuLieuCuaToi ? $"Dữ liệu tài chính của bạn ({Model.ChuSoHuu})" : $"Dữ liệu tài chính của {Model.ChuSoHuu}")
+                    </h1>
+                    <p class="text-muted mb-0">
+                        Nhóm: <strong>@Model.TenNhom</strong> &middot;
+                        Mức quyền xem: <span class="badge @(Model.CheDo == "ChiTiet" ? "bg-primary" : "bg-info text-dark")">@TenCheDo</span> &middot;
+                        Chế độ chỉ xem (không được chỉnh sửa).
+                    </p>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="box">
+                        <div class="text-muted small">Tổng thu nhập</div>
+                        <div class="h4 fw-bold text-success mb-0 mt-1">@FormatTien(Model.TongThu)</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="box">
+                        <div class="text-muted small">Tổng chi tiêu</div>
+                        <div class="h4 fw-bold text-danger mb-0 mt-1">@FormatTien(Model.TongChi)</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="box">
+                        <div class="text-muted small">Chênh lệch (Thu – Chi)</div>
+                        <div class="h4 fw-bold mb-0 mt-1 @((Model.TongThu - Model.TongChi) >= 0 ? "text-primary" : "text-danger")">
+                            @FormatTien(Model.TongThu - Model.TongChi)
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="box mb-4">
+                <h2 class="h6 fw-bold mb-3"><i class="fa-solid fa-chart-column text-primary me-2"></i>Tổng hợp thu nhập và chi tiêu theo tháng</h2>
+                @if (Model.TheoThang.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Tháng</th>
+                                    <th class="text-end">Tổng thu</th>
+                                    <th class="text-end">Tổng chi</th>
+                                    <th class="text-end">Chênh lệch</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var x in Model.TheoThang)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@x.Thang</td>
+                                    <td class="text-end text-success fw-semibold">+@FormatTien(x.TongThu)</td>
+                                    <td class="text-end text-danger fw-semibold">-@FormatTien(x.TongChi)</td>
+                                    <td class="text-end fw-semibold">@FormatTien(x.TongThu - x.TongChi)</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">Chưa có dữ liệu giao dịch nào.</p>
+                }
+            </div>
+
+            @if (Model.CheDo == "ChiTiet")
+            {
+                <div class="box">
+                    <h2 class="h6 fw-bold mb-3"><i class="fa-solid fa-list-ul text-primary me-2"></i>Giao dịch chi tiết (tối đa 100 giao dịch gần nhất)</h2>
+                    @if (Model.GiaoDich.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Ngày</th>
+                                        <th>Danh mục</th>
+                                        <th>Loại</th>
+                                        <th class="text-end">Số tiền</th>
+                                        <th>Ghi chú</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                @foreach (var x in Model.GiaoDich)
+                                {
+                                    bool laThu = x.Loai == "Thu";
+                                    <tr>
+                                        <td>@x.NgayGiaoDich.ToString("dd/MM/yyyy")</td>
+                                        <td class="fw-semibold">@x.DanhMuc</td>
+                                        <td>
+                                            <span class="badge @(laThu ? "bg-success" : "bg-danger")">
+                                                @(laThu ? "Thu nhập" : "Chi tiêu")
+                                            </span>
+                                        </td>
+                                        <td class="text-end fw-semibold @(laThu ? "text-success" : "text-danger")">
+                                            @(laThu ? "+" : "-")@FormatTien(x.SoTien)
+                                        </td>
+                                        <td>@(string.IsNullOrWhiteSpace(x.GhiChu) ? "-" : x.GhiChu)</td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0">Chưa có giao dịch chi tiết nào.</p>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-secondary mb-0">
+                    <i class="fa-solid fa-shield-halved me-2"></i>
+                    Chủ tài khoản đang chia sẻ ở chế độ <strong>Tổng hợp</strong>. Danh mục, ghi chú và từng giao dịch chi tiết được bảo vệ và không hiển thị.
+                </div>
+            }
+        </main>
+    </div>
+</body>
+</html>

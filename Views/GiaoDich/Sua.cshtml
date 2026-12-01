@@ -3,14 +3,7 @@
     ViewData["Title"] = "Sửa giao dịch";
 }
 <div class="app">
-    <aside class="sidebar">
-        <a class="brand" asp-controller="Home" asp-action="Index"><i class="bi bi-wallet2"></i> MoneyCare</a>
-        <a class="item" asp-controller="Home" asp-action="Index"><i class="bi bi-grid-1x2-fill"></i> Tổng quan</a>
-        <a class="item on" asp-controller="GiaoDich" asp-action="Index"><i class="bi bi-arrow-left-right"></i> Thu chi</a>
-        <a class="item" asp-controller="Home" asp-action="NganSach"><i class="bi bi-pie-chart-fill"></i> Ngân sách</a>
-        <a class="item" asp-controller="Home" asp-action="TietKiem"><i class="bi bi-piggy-bank-fill"></i> Tiết kiệm</a>
-        <a class="item" asp-controller="DanhMuc" asp-action="Index"><i class="bi bi-folder"></i> Danh mục</a>
-    </aside>
+    @await Html.PartialAsync("_Sidebar", "ThuChi")
     <section class="content" aria-label="Quản lý giao dịch">
         <h1 class="page-title">Sửa giao dịch #@Model.MaGiaoDich</h1>
         <p class="page-sub">Chỉ có thể chỉnh sửa giao dịch thuộc tài khoản của bạn.</p>
