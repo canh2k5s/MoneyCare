@@ -59,3 +59,48 @@ Kiến trúc	MVC; các module dùng chung ApplicationDbContext
 •	Thêm giao dịch Chi “Ăn uống” 800.000đ; xem ngân sách còn lại và biểu đồ.
 •	Tạo mục tiêu “Mua điện thoại” 10.000.000đ; trích 1.000.000đ; xem tiến độ 10% và số dư khả dụng giảm tương ứng.
 •	Mở lịch sử giao dịch, lọc theo tháng/danh mục; kiểm tra dữ liệu của tài khoản khác không bị lộ
+## Chức năng mở rộng
+
+### 1. Quản lý ngân hàng
+
+Xây dựng chức năng quản lý và liên kết tài khoản ngân hàng mô phỏng với hệ thống MoneyCare, hỗ trợ người dùng theo dõi tài khoản và đồng bộ giao dịch ngân hàng vào hệ thống quản lý thu chi.
+
+Các chức năng chính:
+- Hiển thị danh sách ngân hàng mô phỏng như MB Bank, Vietcombank, BIDV, Techcombank.
+- Liên kết và hủy liên kết tài khoản ngân hàng với MoneyCare.
+- Quản lý thông tin tài khoản ngân hàng và số dư.
+- Xem lịch sử giao dịch chuyển tiền, nhận tiền.
+- Xây dựng API để kết nối website ngân hàng mô phỏng với MoneyCare.
+- Tự động đồng bộ lịch sử giao dịch từ ngân hàng sang MoneyCare.
+- Tự động phân loại giao dịch thành khoản thu hoặc chi.
+- Kiểm tra và tránh đồng bộ trùng lặp giao dịch.
+
+**Công nghệ:** ASP.NET Core MVC, ASP.NET Core Web API, SQL Server, HttpClient.
+
+*Lưu ý: Chức năng sử dụng ngân hàng mô phỏng, không kết nối trực tiếp với hệ thống ngân hàng thực tế.*
+
+### 2. Quản lý nhóm gia đình
+
+Xây dựng chức năng quản lý tài chính chung giữa các thành viên trong gia đình, cho phép người dùng tạo nhóm, mời thành viên và chia sẻ dữ liệu tài chính theo quyền được thiết lập.
+
+Các chức năng chính:
+- Tạo và quản lý nhóm gia đình.
+- Mời thành viên tham gia nhóm.
+- Chấp nhận hoặc từ chối lời mời tham gia nhóm.
+- Quản lý thành viên và quyền trưởng nhóm.
+- Rời nhóm hoặc xóa thành viên khỏi nhóm.
+- Thiết lập quyền chia sẻ tài chính với 3 mức:
+  - `RiengTu`: Không chia sẻ dữ liệu tài chính.
+  - `TongHop`: Chỉ chia sẻ số liệu thống kê tổng hợp.
+  - `ChiTiet`: Cho phép xem thông tin giao dịch chi tiết.
+- Cho phép thành viên thay đổi hoặc thu hồi quyền chia sẻ của chính mình.
+- Không cho phép trưởng nhóm tự ý thay đổi quyền chia sẻ của thành viên khác.
+- Tự động thu hồi quyền chia sẻ khi thành viên rời nhóm hoặc bị xóa.
+- Kiểm tra quyền truy cập dữ liệu theo nguyên tắc mặc định từ chối truy cập.
+- Trả về mã lỗi HTTP 403 khi người dùng không có quyền truy cập.
+
+**Bảo mật và phân quyền:**
+- Sử dụng `NhomGiaDinhAccessService` để thống nhất kiểm tra quyền truy cập.
+- Đảm bảo dữ liệu tài chính cá nhân chỉ được chia sẻ theo sự cho phép của chủ sở hữu.
+- Phân quyền rõ ràng giữa trưởng nhóm và thành viên.
+- Sử dụng model `ChiaSeTaiChinh` để quản lý quyền chia sẻ dữ liệu tài chính.
