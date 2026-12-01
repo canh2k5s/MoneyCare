@@ -1,0 +1,39 @@
+@model MoneyCare.Models.XemChiaSeVm
+@{
+    ViewData["Title"]="Dữ liệu tài chính được chia sẻ";
+}
+<div class="container-fluid py-3" style="max-width:1080px">
+    <a class="btn btn-link mb-3" asp-action="Index" asp-route-maNhom="@Model.MaNhom">← Trở lại nhóm @Model.TenNhom</a>
+    <h1 class="h4 fw-bold">Dữ liệu của @Model.ChuSoHuu</h1>
+    <p class="text-muted">Quyền được chủ tài khoản cấp: <strong>@Model.CheDo</strong>. Mọi dữ liệu chỉ có thể xem, không được chỉnh sửa.</p>
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><div class="card shadow-sm"><div class="card-body"><div class="text-muted">Tổng thu</div><div class="h4 text-success">@Model.TongThu.ToString("N0") ₫</div></div></div></div>
+        <div class="col-md-4"><div class="card shadow-sm"><div class="card-body"><div class="text-muted">Tổng chi</div><div class="h4 text-danger">@Model.TongChi.ToString("N0") ₫</div></div></div></div>
+        <div class="col-md-4"><div class="card shadow-sm"><div class="card-body"><div class="text-muted">Thu – Chi</div><div class="h4">@((Model.TongThu-Model.TongChi).ToString("N0")) ₫</div></div></div></div>
+    </div>
+    <div class="card shadow-sm mb-3"><div class="card-body">
+        <h2 class="h6 fw-bold">Tổng hợp theo tháng</h2>
+        <div class="table-responsive"><table class="table"><thead><tr><th>Tháng</th><th>Tổng thu</th><th>Tổng chi</th></tr></thead><tbody>
+        @foreach(var x in Model.TheoThang)
+        {<tr><td>@x.Thang</td><td>@x.TongThu.ToString("N0") ₫</td><td>@x.TongChi.ToString("N0") ₫</td></tr>}
+        </tbody></table></div>
+        @if(!Model.TheoThang.Any()) { <p class="text-muted">Chưa có giao dịch được chia sẻ.</p> }
+    </div></div>
+    @if(Model.CheDo == "ChiTiet")
+    {
+        <div class="card shadow-sm"><div class="card-body">
+            <h2 class="h6 fw-bold">100 giao dịch gần nhất</h2>
+            <div class="table-responsive"><table class="table table-hover">
+                <thead><tr><th>Ngày</th><th>Danh mục</th><th>Loại</th><th>Số tiền</th><th>Ghi chú</th></tr></thead>
+                <tbody>
+                @foreach(var x in Model.GiaoDich)
+                {<tr><td>@x.NgayGiaoDich.ToString("dd/MM/yyyy")</td><td>@x.DanhMuc</td><td>@x.Loai</td><td>@x.SoTien.ToString("N0") ₫</td><td>@x.GhiChu</td></tr>}
+                </tbody>
+            </table></div>
+        </div></div>
+    }
+    else
+    {
+        <p class="text-muted">Chế độ Tổng hợp không cung cấp danh mục, ghi chú hoặc từng giao dịch.</p>
+    }
+</div>
