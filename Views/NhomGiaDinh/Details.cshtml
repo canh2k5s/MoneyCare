@@ -1,0 +1,304 @@
+@model MoneyCare.Models.NhomGiaDinh
+@{
+    Layout = null;
+    ViewData["Title"] = $"Chi tiết nhóm - {Model.TenNhom}";
+    int currentUserId = ViewBag.CurrentUserId != null ? (int)ViewBag.CurrentUserId : 0;
+    bool laTruongNhom = ViewBag.LaTruongNhom != null && (bool)ViewBag.LaTruongNhom;
+    var thanhViens = Model.ThanhVienGiaDinhs?
+        .OrderByDescending(tv => tv.VaiTro == "TruongNhom")
+        .ThenBy(tv => tv.TrangThai)
+        .ThenBy(tv => tv.NgayMoi)
+        .ToList() ?? new List<MoneyCare.Models.ThanhVienGiaDinh>();
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - MoneyCare</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f4f7fc; color: #172554; display: flex; flex-direction: column; min-height: 100vh; }
+        .app { display: flex; flex: 1; }
+        .top-header { display: flex; justify-content: space-between; align-items: center; height: 70px; padding: 0 32px; background: white; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; }
+        .brand-top { font-size: 24px; font-weight: 750; color: #2563eb; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+        .user-menu { display: flex; align-items: center; gap: 15px; }
+        .user-name { color: #334155; font-weight: 600; font-size: 15px; }
+        .user-name i { color: #2563eb; margin-right: 5px; font-size: 18px; }
+        .btn-logout { border: 1px solid #2563eb; color: #2563eb; background: transparent; padding: 8px 16px; border-radius: 8px; font-weight: 650; font-size: 14px; text-decoration: none; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
+        .btn-logout:hover { background: #2563eb; color: white; }
+        .sidebar { width: 250px; flex-shrink: 0; padding: 25px 16px; background: linear-gradient(180deg, #172f59, #1e40af); color: white; }
+        .brand { display: flex; align-items: center; gap: 12px; margin: 0 0 38px; padding: 0 8px; color: white; text-decoration: none; font-size: 22px; font-weight: 750; }
+        .brand-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: #10b981; font-size: 20px; }
+        .nav a { display: flex; align-items: center; gap: 14px; padding: 13px 14px; margin-bottom: 7px; border-radius: 10px; color: #dbeafe; text-decoration: none; font-size: 15px; transition: .2s; }
+        .nav a i { width: 21px; text-align: center; font-size: 17px; }
+        .nav a:hover, .nav a.active { background: #3565c5; color: white; }
+        .nav a.active { box-shadow: inset 4px 0 #fbbf24; }
+        .main { flex: 1; min-width: 0; padding: 32px 36px; }
+        .box { background: white; border: 1px solid #e2e8f0; border-radius: 15px; padding: 24px; box-shadow: 0 3px 12px rgba(15, 23, 42, .04); }
+    </style>
+</head>
+<body>
+    <header class="top-header">
+        <a class="brand-top" asp-controller="Home" asp-action="Index">
+            <i class="fa-solid fa-wallet"></i> MoneyCare
+        </a>
+        <div class="user-menu">
+            <span class="user-name"><i class="fa-solid fa-circle-user"></i> Xin chào, @(Context.Session.GetString("HoTen") ?? "Người dùng")</span>
+            <a href="/Account/Logout" class="btn-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Đăng xuất</a>
+        </div>
+    </header>
+
+    <div class="app">
+        <aside class="sidebar">
+            <a class="brand" asp-controller="Home" asp-action="Index">
+                <span class="brand-icon"><i class="fa-solid fa-wallet"></i></span>
+                <span class="brand-text">MoneyCare</span>
+            </a>
+            <nav class="nav">
+                <a asp-controller="Home" asp-action="Index"><i class="fa-solid fa-table-columns"></i> <span>Tổng quan</span></a>
+                <a asp-controller="GiaoDich" asp-action="Index"><i class="fa-solid fa-arrow-right-arrow-left"></i> <span>Thu chi</span></a>
+                <a asp-controller="Home" asp-action="NganSach"><i class="fa-solid fa-chart-pie"></i> <span>Ngân sách</span></a>
+                <a asp-controller="TietKiem" asp-action="Index"><i class="fa-solid fa-piggy-bank"></i> <span>Tiết kiệm</span></a>
+                <a asp-controller="DanhMuc" asp-action="Index"><i class="fa-solid fa-folder-open"></i> <span>Danh mục</span></a>
+                <a asp-controller="NhomGiaDinh" asp-action="Index" class="active"><i class="fa-solid fa-users"></i> <span>Nhóm gia đình</span></a>
+            </nav>
+        </aside>
+
+        <main class="main">
+            <div class="mb-4">
+                <a asp-controller="NhomGiaDinh" asp-action="Index" class="text-decoration-none text-secondary">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Quay lại danh sách nhóm
+                </a>
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mt-2">
+                    <div>
+                        <h1 class="h3 fw-bold mb-1">@Model.TenNhom</h1>
+                        <p class="text-muted mb-0">@(string.IsNullOrWhiteSpace(Model.MoTa) ? "Chưa có mô tả cho nhóm này." : Model.MoTa)</p>
+                        <small class="text-secondary">
+                            Người tạo: <strong>@(Model.NguoiTao?.HoTen ?? "Không rõ")</strong> &middot;
+                            Ngày tạo: @Model.NgayTao.ToString("dd/MM/yyyy HH:mm")
+                        </small>
+                    </div>
+                </div>
+            </div>
+
+            @if (TempData["NhomSuccess"] is string thanhCong)
+            {
+                <div class="alert alert-success" role="status">@thanhCong</div>
+            }
+            @if (TempData["NhomError"] is string loi)
+            {
+                <div class="alert alert-danger" role="alert">@loi</div>
+            }
+
+            @if (laTruongNhom)
+            {
+                <div class="row g-4 mb-4">
+                    <div class="col-lg-6">
+                        <div class="box h-100">
+                            <h2 class="h5 fw-bold mb-3"><i class="fa-solid fa-paper-plane text-primary me-2"></i>Mời thành viên (chờ xác nhận)</h2>
+                            <form asp-controller="NhomGiaDinh" asp-action="MoiThanhVien" method="post" class="row g-3 align-items-end">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                <div class="col-sm-8">
+                                    <label for="moiEmailHoacUserName" class="form-label fw-semibold">Email hoặc Tên đăng nhập</label>
+                                    <input type="text" id="moiEmailHoacUserName" name="emailHoacUserName" class="form-control"
+                                           placeholder="Nhập email hoặc username..." required />
+                                </div>
+                                <div class="col-sm-4">
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="fa-solid fa-paper-plane me-1"></i> Gửi lời mời
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-6">
+                        <div class="box h-100">
+                            <h2 class="h5 fw-bold mb-3"><i class="fa-solid fa-user-plus text-success me-2"></i>Thêm thành viên trực tiếp</h2>
+                            <form asp-controller="NhomGiaDinh" asp-action="ThemThanhVien" method="post" class="row g-3 align-items-end">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                <div class="col-sm-5">
+                                    <label for="themEmailHoacUserName" class="form-label fw-semibold">Email / Username</label>
+                                    <input type="text" id="themEmailHoacUserName" name="emailHoacUserName" class="form-control"
+                                           placeholder="Nhập email hoặc username..." required />
+                                </div>
+                                <div class="col-sm-4">
+                                    <label for="themQuyenChiaSe" class="form-label fw-semibold">Quyền chia sẻ</label>
+                                    <select id="themQuyenChiaSe" name="quyenChiaSe" class="form-select">
+                                        <option value="RiengTu" selected>Riêng tư</option>
+                                        <option value="TongHop">Tổng hợp</option>
+                                        <option value="ChiTiet">Chi tiết</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-3">
+                                    <button type="submit" class="btn btn-success w-100">
+                                        <i class="fa-solid fa-plus me-1"></i> Thêm
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="mb-4 text-end">
+                    <form asp-controller="NhomGiaDinh" asp-action="RoiNhom" method="post"
+                          onsubmit="return confirm('Bạn có chắc chắn muốn rời khỏi nhóm gia đình này?');">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                            <i class="fa-solid fa-right-from-bracket me-1"></i> Rời khỏi nhóm
+                        </button>
+                    </form>
+                </div>
+            }
+
+            <div class="box mb-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <h2 class="h6 fw-bold mb-0"><i class="fa-solid fa-shield-halved text-primary me-2"></i>Phân quyền vai trò trong nhóm</h2>
+                    @if (laTruongNhom)
+                    {
+                        <span class="badge bg-primary">Vai trò của bạn: Trưởng nhóm</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Vai trò của bạn: Thành viên</span>
+                    }
+                </div>
+                <div class="small text-muted">
+                    <strong>Trưởng nhóm:</strong> Chỉnh sửa thông tin nhóm, mời/thêm/xóa thành viên, phân quyền vai trò (riêng người tạo nhóm có quyền xóa nhóm). &nbsp;|&nbsp;
+                    <strong>Thành viên:</strong> Xem thông tin nhóm, điều chỉnh quyền chia sẻ tài chính cá nhân và rời khỏi nhóm.
+                </div>
+            </div>
+
+            <div class="box">
+                <h2 class="h5 fw-bold mb-3"><i class="fa-solid fa-people-group text-primary me-2"></i>Danh sách thành viên &amp; lời mời (@thanhViens.Count)</h2>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Thành viên</th>
+                                <th>Email</th>
+                                <th>Vai trò</th>
+                                <th>Quyền chia sẻ</th>
+                                <th>Trạng thái</th>
+                                <th>Ngày mời</th>
+                                <th>Ngày tham gia</th>
+                                @if (laTruongNhom)
+                                {
+                                    <th class="text-end">Thao tác</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var tv in thanhViens)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">
+                                        @(tv.NguoiDung?.HoTen ?? $"User #{tv.UserId}")
+                                        @if (tv.UserId == Model.NguoiTaoId)
+                                        {
+                                            <span class="badge bg-info text-dark ms-1">Người tạo</span>
+                                        }
+                                    </td>
+                                    <td>@(tv.NguoiDung?.Email ?? "-")</td>
+                                    <td>
+                                        @if (laTruongNhom && tv.TrangThai == "DaThamGia" && tv.UserId != Model.NguoiTaoId && tv.UserId != currentUserId)
+                                        {
+                                            <form asp-controller="NhomGiaDinh" asp-action="CapNhatVaiTro" method="post" class="d-flex align-items-center gap-1">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                                <input type="hidden" name="maThanhVien" value="@tv.MaThanhVien" />
+                                                <select name="vaiTro" class="form-select form-select-sm" style="width: auto;">
+                                                    <option value="TruongNhom" selected="@(tv.VaiTro == "TruongNhom")">Trưởng nhóm</option>
+                                                    <option value="ThanhVien" selected="@(tv.VaiTro == "ThanhVien")">Thành viên</option>
+                                                </select>
+                                                <button type="submit" class="btn btn-outline-primary btn-sm" title="Lưu vai trò">
+                                                    <i class="fa-solid fa-check"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                        else if (tv.VaiTro == "TruongNhom")
+                                        {
+                                            <span class="badge bg-primary">Trưởng nhóm</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Thành viên</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (tv.UserId == currentUserId && tv.TrangThai == "DaThamGia")
+                                        {
+                                            <form asp-controller="NhomGiaDinh" asp-action="CapNhatQuyenChiaSe" method="post" class="d-flex align-items-center gap-1">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                                <select name="quyenChiaSe" class="form-select form-select-sm" style="width: auto;">
+                                                    <option value="RiengTu" selected="@(tv.QuyenChiaSe == "RiengTu")">Riêng tư</option>
+                                                    <option value="TongHop" selected="@(tv.QuyenChiaSe == "TongHop")">Tổng hợp</option>
+                                                    <option value="ChiTiet" selected="@(tv.QuyenChiaSe == "ChiTiet")">Chi tiết</option>
+                                                </select>
+                                                <button type="submit" class="btn btn-outline-success btn-sm" title="Lưu quyền chia sẻ">
+                                                    <i class="fa-solid fa-check"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span>@tv.QuyenChiaSe</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (tv.TrangThai == "DaThamGia")
+                                        {
+                                            <span class="badge bg-success">Đã tham gia</span>
+                                        }
+                                        else if (tv.TrangThai == "ChoXacNhan")
+                                        {
+                                            <span class="badge bg-warning text-dark">Chờ xác nhận</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger">Từ chối</span>
+                                        }
+                                    </td>
+                                    <td>@tv.NgayMoi.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@(tv.NgayThamGia?.ToString("dd/MM/yyyy HH:mm") ?? "-")</td>
+                                    @if (laTruongNhom)
+                                    {
+                                        <td class="text-end">
+                                            @if (tv.UserId != Model.NguoiTaoId && tv.UserId != currentUserId)
+                                            {
+                                                <form asp-controller="NhomGiaDinh" asp-action="XoaThanhVien" method="post" class="d-inline"
+                                                      onsubmit="return confirm('Bạn có chắc chắn muốn xóa thành viên này khỏi nhóm?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+                                                    <input type="hidden" name="maThanhVien" value="@tv.MaThanhVien" />
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                        <i class="fa-solid fa-user-minus me-1"></i> Xóa
+                                                    </button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted small">-</span>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

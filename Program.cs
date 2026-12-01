@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MoneyCare.Data;
+using MoneyCare.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +10,9 @@ builder.Services.AddControllersWithViews();
 // Kết nối SQL Server
 builder.Services.AddDbContext<MoneyCareContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// Đăng ký dịch vụ kiểm tra quyền truy cập nhóm gia đình
+builder.Services.AddScoped<NhomGiaDinhAccessService>();
 
 // Đăng ký Session
 builder.Services.AddDistributedMemoryCache();
