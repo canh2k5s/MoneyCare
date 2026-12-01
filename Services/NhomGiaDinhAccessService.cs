@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MoneyCare.Data;
+using MoneyCare.Models;
 
 namespace MoneyCare.Services
 {
@@ -13,7 +14,7 @@ namespace MoneyCare.Services
         public bool LaTruongNhom { get; init; }
         public string? VaiTro { get; init; }
         public string? TrangThaiThanhVien { get; init; }
-        public string? QuyenChiaSe { get; init; }
+        public string QuyenChiaSe { get; init; } = ChiaSeTaiChinh.RiengTu;
 
         public bool CoQuyenXemNhom => NhomTonTai && LaThanhVienHopLe;
         public bool CoQuyenSuaNhom => NhomTonTai && LaTruongNhom;
@@ -73,6 +74,21 @@ namespace MoneyCare.Services
             bool laThanhVienHopLe = laNguoiTao || daThamGia;
             bool laTruongNhom = laNguoiTao || (daThamGia && thanhVien!.VaiTro == "TruongNhom");
 
+            string cheDoChiaSe = ChiaSeTaiChinh.RiengTu;
+            if (laThanhVienHopLe)
+            {
+                var chiaSe = await _context.ChiaSeTaiChinh
+                    .AsNoTracking()
+                    .Where(cs => cs.MaNhom == maNhom && cs.ChuSoHuuId == userId)
+                    .Select(cs => cs.CheDo)
+                    .FirstOrDefaultAsync(ct);
+
+                if (ChiaSeTaiChinh.LaCheDoHopLe(chiaSe))
+                {
+                    cheDoChiaSe = chiaSe!;
+                }
+            }
+
             return new QuyenTruyCapNhomResult
             {
                 NhomTonTai = true,
@@ -83,12 +99,14 @@ namespace MoneyCare.Services
                 LaTruongNhom = laTruongNhom,
                 VaiTro = laTruongNhom ? "TruongNhom" : thanhVien?.VaiTro,
                 TrangThaiThanhVien = thanhVien?.TrangThai ?? (laNguoiTao ? "DaThamGia" : null),
-                QuyenChiaSe = thanhVien?.QuyenChiaSe
+                QuyenChiaSe = cheDoChiaSe
             };
         }
 
         /// <summary>
         /// Kiểm tra mức quyền xem dữ liệu tài chính của một thành viên khác trong cùng nhóm gia đình.
+        /// Nguyên tắc từ chối mặc định: chỉ cho phép khi cả hai là thành viên hợp lệ cùng nhóm
+        /// và chủ sở hữu đã chủ động bật TongHop hoặc ChiTiet trong bảng ChiaSeTaiChinh.
         /// </summary>
         public async Task<MucQuyenXemTaiChinh> KiemTraQuyenXemTaiChinhAsync(
             int maNhom,
@@ -103,18 +121,91 @@ namespace MoneyCare.Services
             if (viewerUserId == targetUserId)
                 return MucQuyenXemTaiChinh.ChiTiet;
 
-            var targetMember = await _context.ThanhVienGiaDinh
+            var quyenChuSoHuu = await KiemTraQuyenTruyCapAsync(maNhom, targetUserId, ct);
+            if (!quyenChuSoHuu.CoQuyenXemNhom)
+                return MucQuyenXemTaiChinh.KhongDuocPhep;
+
+            var cheDo = await _context.ChiaSeTaiChinh
                 .AsNoTracking()
-                .Where(tv => tv.MaNhom == maNhom && tv.UserId == targetUserId && tv.TrangThai == "DaThamGia")
-                .Select(tv => tv.QuyenChiaSe)
+                .Where(cs => cs.MaNhom == maNhom && cs.ChuSoHuuId == targetUserId)
+                .Select(cs => cs.CheDo)
                 .FirstOrDefaultAsync(ct);
 
-            return targetMember switch
+            return cheDo switch
             {
-                "ChiTiet" => MucQuyenXemTaiChinh.ChiTiet,
-                "TongHop" => MucQuyenXemTaiChinh.TongHop,
+                ChiaSeTaiChinh.ChiTiet => MucQuyenXemTaiChinh.ChiTiet,
+                ChiaSeTaiChinh.TongHop => MucQuyenXemTaiChinh.TongHop,
                 _ => MucQuyenXemTaiChinh.KhongDuocPhep
             };
+        }
+
+        /// <summary>
+        /// Thiết lập, thay đổi hoặc thu hồi (RiengTu) quyền chia sẻ tài chính của chính chủ sở hữu.
+        /// Đồng bộ cả bảng ChiaSeTaiChinh và cột ThanhVienGiaDinh.QuyenChiaSe.
+        /// </summary>
+        public async Task<(bool ThanhCong, string ThongBao)> CapNhatQuyenChiaSeAsync(
+            int maNhom,
+            int chuSoHuuId,
+            string cheDo,
+            CancellationToken ct = default)
+        {
+            if (!ChiaSeTaiChinh.LaCheDoHopLe(cheDo))
+                return (false, "Chế độ chia sẻ không hợp lệ. Chỉ chấp nhận Riêng tư, Tổng hợp hoặc Chi tiết.");
+
+            var thanhVien = await _context.ThanhVienGiaDinh
+                .FirstOrDefaultAsync(tv => tv.MaNhom == maNhom
+                    && tv.UserId == chuSoHuuId
+                    && tv.TrangThai == "DaThamGia", ct);
+
+            if (thanhVien == null)
+                return (false, "Bạn không phải là thành viên đang tham gia nhóm này.");
+
+            var now = DateTime.Now;
+            var banGhi = await _context.ChiaSeTaiChinh
+                .FirstOrDefaultAsync(cs => cs.MaNhom == maNhom && cs.ChuSoHuuId == chuSoHuuId, ct);
+
+            if (banGhi == null)
+            {
+                _context.ChiaSeTaiChinh.Add(new ChiaSeTaiChinh
+                {
+                    MaNhom = maNhom,
+                    ChuSoHuuId = chuSoHuuId,
+                    CheDo = cheDo,
+                    NgayCapNhat = now
+                });
+            }
+            else
+            {
+                banGhi.CheDo = cheDo;
+                banGhi.NgayCapNhat = now;
+            }
+
+            thanhVien.QuyenChiaSe = cheDo;
+            await _context.SaveChangesAsync(ct);
+
+            string thongBao = cheDo switch
+            {
+                ChiaSeTaiChinh.RiengTu => "Đã thu hồi quyền chia sẻ. Dữ liệu của bạn hiện ở chế độ Riêng tư.",
+                ChiaSeTaiChinh.TongHop => "Đã cập nhật quyền chia sẻ sang chế độ Tổng hợp thu chi.",
+                ChiaSeTaiChinh.ChiTiet => "Đã cập nhật quyền chia sẻ sang chế độ Chi tiết giao dịch.",
+                _ => "Đã cập nhật quyền chia sẻ tài chính."
+            };
+
+            return (true, thongBao);
+        }
+
+        /// <summary>
+        /// Xóa thiết lập chia sẻ khi thành viên rời nhóm hoặc bị xóa khỏi nhóm.
+        /// </summary>
+        public async Task XoaQuyenChiaSeAsync(int maNhom, int chuSoHuuId, CancellationToken ct = default)
+        {
+            var banGhi = await _context.ChiaSeTaiChinh
+                .FirstOrDefaultAsync(cs => cs.MaNhom == maNhom && cs.ChuSoHuuId == chuSoHuuId, ct);
+
+            if (banGhi != null)
+            {
+                _context.ChiaSeTaiChinh.Remove(banGhi);
+            }
         }
     }
 }

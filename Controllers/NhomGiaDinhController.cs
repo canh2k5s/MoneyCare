@@ -117,12 +117,19 @@ namespace MoneyCare.Controllers
                     UserId = userId.Value,
                     VaiTro = "TruongNhom",
                     TrangThai = "DaThamGia",
-                    QuyenChiaSe = "ChiTiet",
+                    QuyenChiaSe = ChiaSeTaiChinh.RiengTu,
                     NgayMoi = now,
                     NgayThamGia = now
                 };
 
                 _context.ThanhVienGiaDinh.Add(truongNhom);
+                _context.ChiaSeTaiChinh.Add(new ChiaSeTaiChinh
+                {
+                    MaNhom = nhomMoi.MaNhom,
+                    ChuSoHuuId = userId.Value,
+                    CheDo = ChiaSeTaiChinh.RiengTu,
+                    NgayCapNhat = now
+                });
                 await _context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
             }
@@ -280,9 +287,15 @@ namespace MoneyCare.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            var chiaSeMap = await _context.ChiaSeTaiChinh
+                .AsNoTracking()
+                .Where(cs => cs.MaNhom == id)
+                .ToDictionaryAsync(cs => cs.ChuSoHuuId, cs => cs.CheDo, ct);
+
             ViewBag.CurrentUserId = userId.Value;
             ViewBag.LaTruongNhom = quyen.LaTruongNhom;
             ViewBag.QuyenTruyCap = quyen;
+            ViewBag.ChiaSeMap = chiaSeMap;
 
             return View(nhom);
         }
@@ -410,13 +423,32 @@ namespace MoneyCare.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            string quyenHopLe = quyenChiaSe is ("RiengTu" or "TongHop" or "ChiTiet")
-                ? quyenChiaSe
-                : "RiengTu";
+            string quyenHopLe = ChiaSeTaiChinh.LaCheDoHopLe(quyenChiaSe)
+                ? quyenChiaSe!
+                : ChiaSeTaiChinh.RiengTu;
 
+            DateTime now = DateTime.Now;
             loiMoi.TrangThai = "DaThamGia";
             loiMoi.QuyenChiaSe = quyenHopLe;
-            loiMoi.NgayThamGia = DateTime.Now;
+            loiMoi.NgayThamGia = now;
+
+            var banGhiChiaSe = await _context.ChiaSeTaiChinh
+                .FirstOrDefaultAsync(cs => cs.MaNhom == loiMoi.MaNhom && cs.ChuSoHuuId == userId.Value, ct);
+            if (banGhiChiaSe == null)
+            {
+                _context.ChiaSeTaiChinh.Add(new ChiaSeTaiChinh
+                {
+                    MaNhom = loiMoi.MaNhom,
+                    ChuSoHuuId = userId.Value,
+                    CheDo = quyenHopLe,
+                    NgayCapNhat = now
+                });
+            }
+            else
+            {
+                banGhiChiaSe.CheDo = quyenHopLe;
+                banGhiChiaSe.NgayCapNhat = now;
+            }
 
             await _context.SaveChangesAsync(ct);
 
@@ -500,9 +532,9 @@ namespace MoneyCare.Controllers
                 return RedirectToAction(nameof(Details), new { id = maNhom });
             }
 
-            string quyenHopLe = quyenChiaSe is ("RiengTu" or "TongHop" or "ChiTiet")
-                ? quyenChiaSe
-                : "RiengTu";
+            // Bảo mật: trưởng nhóm KHÔNG được tự bật quyền chia sẻ dữ liệu thay thành viên khác.
+            // Thành viên mới luôn mặc định RiengTu cho tới khi chính họ chủ động cấp quyền.
+            const string quyenMacDinh = ChiaSeTaiChinh.RiengTu;
 
             DateTime now = DateTime.Now;
             var thanhVienHienTai = await _context.ThanhVienGiaDinh
@@ -518,7 +550,7 @@ namespace MoneyCare.Controllers
 
                 thanhVienHienTai.TrangThai = "DaThamGia";
                 thanhVienHienTai.VaiTro = "ThanhVien";
-                thanhVienHienTai.QuyenChiaSe = quyenHopLe;
+                thanhVienHienTai.QuyenChiaSe = quyenMacDinh;
                 thanhVienHienTai.NgayThamGia = now;
             }
             else
@@ -529,10 +561,28 @@ namespace MoneyCare.Controllers
                     UserId = nguoiDung.UserId,
                     VaiTro = "ThanhVien",
                     TrangThai = "DaThamGia",
-                    QuyenChiaSe = quyenHopLe,
+                    QuyenChiaSe = quyenMacDinh,
                     NgayMoi = now,
                     NgayThamGia = now
                 });
+            }
+
+            var banGhiChiaSe = await _context.ChiaSeTaiChinh
+                .FirstOrDefaultAsync(cs => cs.MaNhom == maNhom && cs.ChuSoHuuId == nguoiDung.UserId, ct);
+            if (banGhiChiaSe == null)
+            {
+                _context.ChiaSeTaiChinh.Add(new ChiaSeTaiChinh
+                {
+                    MaNhom = maNhom,
+                    ChuSoHuuId = nguoiDung.UserId,
+                    CheDo = quyenMacDinh,
+                    NgayCapNhat = now
+                });
+            }
+            else
+            {
+                banGhiChiaSe.CheDo = quyenMacDinh;
+                banGhiChiaSe.NgayCapNhat = now;
             }
 
             await _context.SaveChangesAsync(ct);
@@ -596,10 +646,11 @@ namespace MoneyCare.Controllers
             }
 
             string tenThanhVien = thanhVien.NguoiDung?.HoTen ?? $"User #{thanhVien.UserId}";
+            await _accessService.XoaQuyenChiaSeAsync(maNhom, thanhVien.UserId, ct);
             _context.ThanhVienGiaDinh.Remove(thanhVien);
             await _context.SaveChangesAsync(ct);
 
-            TempData["NhomSuccess"] = $"Đã xóa {tenThanhVien} khỏi nhóm gia đình.";
+            TempData["NhomSuccess"] = $"Đã xóa {tenThanhVien} khỏi nhóm gia đình và thu hồi quyền chia sẻ.";
             return RedirectToAction(nameof(Details), new { id = maNhom });
         }
 
@@ -637,10 +688,11 @@ namespace MoneyCare.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            await _accessService.XoaQuyenChiaSeAsync(maNhom, userId.Value, ct);
             _context.ThanhVienGiaDinh.Remove(thanhVien);
             await _context.SaveChangesAsync(ct);
 
-            TempData["NhomSuccess"] = $"Bạn đã rời khỏi nhóm gia đình \"{nhom.TenNhom}\".";
+            TempData["NhomSuccess"] = $"Bạn đã rời khỏi nhóm gia đình \"{nhom.TenNhom}\" và thu hồi toàn bộ quyền chia sẻ.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -722,32 +774,26 @@ namespace MoneyCare.Controllers
             if (userId == null)
                 return RedirectToAction("Login", "Account");
 
-            if (quyenChiaSe is not ("RiengTu" or "TongHop" or "ChiTiet"))
-            {
-                TempData["NhomError"] = "Quyền chia sẻ không hợp lệ.";
-                return RedirectToAction(nameof(Details), new { id = maNhom });
-            }
+            var (thanhCong, thongBao) = await _accessService.CapNhatQuyenChiaSeAsync(
+                maNhom, userId.Value, quyenChiaSe ?? string.Empty, ct);
 
-            var quyen = await _accessService.KiemTraQuyenTruyCapAsync(maNhom, userId.Value, ct);
-            if (!quyen.CoQuyenXemNhom)
-            {
-                TempData["NhomError"] = "Bạn không có quyền truy cập vào nhóm gia đình này.";
-                return RedirectToAction(nameof(Index));
-            }
+            TempData[thanhCong ? "NhomSuccess" : "NhomError"] = thongBao;
+            return RedirectToAction(nameof(Details), new { id = maNhom });
+        }
 
-            var thanhVien = await _context.ThanhVienGiaDinh
-                .FirstOrDefaultAsync(tv => tv.MaNhom == maNhom && tv.UserId == userId.Value && tv.TrangThai == "DaThamGia", ct);
+        // POST: /NhomGiaDinh/ThuHoiQuyenChiaSe
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ThuHoiQuyenChiaSe(int maNhom, CancellationToken ct = default)
+        {
+            int? userId = GetCurrentUserId();
+            if (userId == null)
+                return RedirectToAction("Login", "Account");
 
-            if (thanhVien == null)
-            {
-                TempData["NhomError"] = "Bạn không phải thành viên đang hoạt động của nhóm này.";
-                return RedirectToAction(nameof(Index));
-            }
+            var (thanhCong, thongBao) = await _accessService.CapNhatQuyenChiaSeAsync(
+                maNhom, userId.Value, ChiaSeTaiChinh.RiengTu, ct);
 
-            thanhVien.QuyenChiaSe = quyenChiaSe;
-            await _context.SaveChangesAsync(ct);
-
-            TempData["NhomSuccess"] = "Đã cập nhật quyền chia sẻ tài chính của bạn trong nhóm.";
+            TempData[thanhCong ? "NhomSuccess" : "NhomError"] = thongBao;
             return RedirectToAction(nameof(Details), new { id = maNhom });
         }
     }

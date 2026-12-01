@@ -192,19 +192,7 @@
     </header>
 
     <div class="app">
-        <aside class="sidebar">
-            <a class="brand" asp-controller="Home" asp-action="Index">
-                <span class="brand-icon"><i class="fa-solid fa-wallet"></i></span>
-                <span class="brand-text">MoneyCare</span>
-            </a>
-            <nav class="nav">
-                <a asp-controller="Home" asp-action="Index"><i class="fa-solid fa-table-columns"></i> <span>Tổng quan</span></a>
-                <a asp-controller="Home" asp-action="GiaoDich"><i class="fa-solid fa-arrow-right-arrow-left"></i> <span>Thu chi</span></a>
-                <a asp-controller="Home" asp-action="NganSach"><i class="fa-solid fa-chart-pie"></i> <span>Ngân sách</span></a>
-                <a asp-controller="Home" asp-action="TietKiem"><i class="fa-solid fa-piggy-bank"></i> <span>Tiết kiệm</span></a>
-                <a asp-controller="DanhMuc" asp-action="Index" class="active"><i class="fa-solid fa-folder-open"></i> <span>Danh mục</span></a>
-            </nav>
-        </aside>
+        @await Html.PartialAsync("_Sidebar", "DanhMuc")
 
         <main class="main">
             <div class="page-header">
