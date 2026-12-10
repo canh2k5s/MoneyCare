@@ -1,0 +1,470 @@
+
+@model MoneyCare.Models.GiaDinhDashboardViewModel
+@using System.Text.Json
+
+@{
+    Layout = null;
+    ViewData["Title"] = "Dashboard tài chính gia đình";
+
+    var labelsThang = JsonSerializer.Serialize(Model.ThongKeThang.Select(x => x.Thang));
+    var dataThu = JsonSerializer.Serialize(Model.ThongKeThang.Select(x => x.TongThu));
+    var dataChi = JsonSerializer.Serialize(Model.ThongKeThang.Select(x => x.TongChi));
+
+    var labelsDanhMuc = JsonSerializer.Serialize(Model.ChiTheoDanhMuc.Select(x => x.TenDanhMuc));
+    var dataDanhMuc = JsonSerializer.Serialize(Model.ChiTheoDanhMuc.Select(x => x.SoTien));
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard tài chính gia đình - MoneyCare</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: #f4f7fc;
+            color: #172554;
+        }
+
+        .app { display: flex; min-height: 100vh; }
+
+        .main {
+            flex: 1;
+            min-width: 0;
+            padding: 30px;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .page-header h1 {
+            font-size: 26px;
+            font-weight: 750;
+            margin: 0;
+        }
+
+        .page-header p {
+            color: #64748b;
+            margin: 6px 0 0;
+        }
+
+       .stat-card, .content-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 15px;
+    padding: 22px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+}
+
+.stat-card {
+    height: 100%;
+}
+
+.content-card {
+    height: auto;
+}
+
+        .stat-title {
+            color: #64748b;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .stat-value {
+            font-size: 25px;
+            font-weight: 750;
+            color: #172554;
+            overflow-wrap: anywhere;
+        }
+
+        .stat-icon {
+            width: 45px;
+            height: 45px;
+            display: grid;
+            place-items: center;
+            border-radius: 12px;
+            font-size: 20px;
+        }
+
+        .icon-income { background: #dcfce7; color: #16a34a; }
+        .icon-expense { background: #fee2e2; color: #dc2626; }
+        .icon-balance { background: #dbeafe; color: #2563eb; }
+
+        .content-card h5 {
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .filter-box {
+            background: white;
+            padding: 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            margin-bottom: 22px;
+        }
+
+        .table th {
+            color: #64748b;
+            font-size: 13px;
+            font-weight: 650;
+            white-space: nowrap;
+        }
+
+        .table td {
+            vertical-align: middle;
+            font-size: 14px;
+        }
+
+        .amount-income { color: #16a34a; font-weight: 700; }
+        .amount-expense { color: #dc2626; font-weight: 700; }
+
+        .empty-state {
+            text-align: center;
+            color: #94a3b8;
+            padding: 35px 10px;
+        }
+
+        @@media (max-width: 768px) {
+            .main { padding: 18px 12px; }
+            .stat-value { font-size: 21px; }
+            .chart-container { height: 250px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="app">
+    @await Html.PartialAsync("_Sidebar", "NhomGiaDinh")
+
+    <main class="main">
+        <div class="page-header">
+            <div>
+                <h1><i class="fa-solid fa-chart-pie text-primary me-2"></i> Tài chính gia đình</h1>
+                <p>Nhóm: <strong>@Model.TenNhom</strong></p>
+            </div>
+
+            <a asp-controller="NhomGiaDinh"
+               asp-action="Details"
+               asp-route-id="@Model.MaNhom"
+               class="btn btn-outline-primary">
+                <i class="fa-solid fa-arrow-left me-1"></i> Quay lại nhóm
+            </a>
+        </div>
+
+        <!-- Bộ lọc tháng -->
+        <form method="get" asp-controller="GiaDinhDashboard" asp-action="Index"
+              class="filter-box">
+            <input type="hidden" name="maNhom" value="@Model.MaNhom" />
+
+            <div class="row align-items-end g-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Tháng</label>
+                    <select name="thang" class="form-select">
+                        @for (int i = 1; i <= 12; i++)
+                        {
+                            if (i == Model.ThangDangXem)
+                            {
+                                <option value="@i" selected>Tháng @i</option>
+                            }
+                            else
+                            {
+                                <option value="@i">Tháng @i</option>
+                            }
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Năm</label>
+                    <select name="nam" class="form-select">
+                        @for (int i = DateTime.Now.Year - 5; i <= DateTime.Now.Year + 1; i++)
+                        {
+                            if (i == Model.NamDangXem)
+                            {
+                                <option value="@i" selected>@i</option>
+                            }
+                            else
+                            {
+                                <option value="@i">@i</option>
+                            }
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fa-solid fa-filter me-1"></i> Lọc dữ liệu
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Tổng quan tài chính -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stat-title">Tổng thu nhập</div>
+                            <div class="stat-value text-success">
+                                @Model.TongThu.ToString("N0") đ
+                            </div>
+                        </div>
+                        <div class="stat-icon icon-income">
+                            <i class="fa-solid fa-arrow-down"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stat-title">Tổng chi tiêu</div>
+                            <div class="stat-value text-danger">
+                                @Model.TongChi.ToString("N0") đ
+                            </div>
+                        </div>
+                        <div class="stat-icon icon-expense">
+                            <i class="fa-solid fa-arrow-up"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="stat-title">Số dư gia đình</div>
+                            <div class="stat-value text-primary">
+                                @Model.SoDu.ToString("N0") đ
+                            </div>
+                        </div>
+                        <div class="stat-icon icon-balance">
+                            <i class="fa-solid fa-wallet"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Thống kê tháng đang chọn -->
+        <div class="content-card mb-4">
+            <h5><i class="fa-solid fa-calendar-days text-primary me-2"></i>
+                Thu chi tháng @Model.ThangDangXem/@Model.NamDangXem
+            </h5>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 bg-success bg-opacity-10">
+                        <div class="text-secondary small">Tổng thu trong tháng</div>
+                        <div class="fs-4 fw-bold text-success">
+                            @Model.ThuThang.ToString("N0") đ
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 bg-danger bg-opacity-10">
+                        <div class="text-secondary small">Tổng chi trong tháng</div>
+                        <div class="fs-4 fw-bold text-danger">
+                            @Model.ChiThang.ToString("N0") đ
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Biểu đồ thu chi -->
+        <div class="row g-3 mb-4">
+            <div class="col-lg-7">
+                <div class="content-card">
+                    <h5><i class="fa-solid fa-chart-column text-primary me-2"></i>
+                        Thu chi 6 tháng gần nhất
+                    </h5>
+                    <div class="chart-container">
+                        <canvas id="chartThuChi"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="content-card">
+                    <h5><i class="fa-solid fa-chart-pie text-primary me-2"></i>
+                        Chi tiêu theo danh mục
+                    </h5>
+
+                    @if (Model.ChiTheoDanhMuc.Any())
+                    {
+                        <div class="chart-container">
+                            <canvas id="chartDanhMuc"></canvas>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="empty-state">
+                            <i class="fa-solid fa-chart-pie fa-2x mb-2"></i>
+                            <p>Chưa có dữ liệu chi tiêu trong tháng này.</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Thông tin chia sẻ -->
+        <div class="content-card mb-4">
+            <h5><i class="fa-solid fa-users text-primary me-2"></i> Quyền chia sẻ dữ liệu</h5>
+            <div class="d-flex flex-wrap gap-4">
+                <div>
+                    <span class="text-secondary">Thành viên được tổng hợp:</span>
+                    <strong class="text-primary">@Model.SoThanhVienDuocTongHop</strong>
+                </div>
+                <div>
+                    <span class="text-secondary">Thành viên được xem chi tiết:</span>
+                    <strong class="text-success">@Model.SoThanhVienChiTiet</strong>
+                </div>
+            </div>
+            <small class="text-secondary d-block mt-2">
+                Số liệu chỉ bao gồm thành viên đã cho phép chia sẻ tài chính.
+            </small>
+        </div>
+
+        <!-- Giao dịch gần đây -->
+        <div class="content-card">
+            <h5><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>
+                Giao dịch gần đây
+            </h5>
+
+            @if (Model.GiaoDichGanDay.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Ngày</th>
+                                <th>Thành viên</th>
+                                <th>Danh mục</th>
+                                <th>Ghi chú</th>
+                                <th class="text-end">Số tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var gd in Model.GiaoDichGanDay)
+                            {
+                                <tr>
+                                    <td>@gd.NgayGiaoDich.ToString("dd/MM/yyyy")</td>
+                                    <td>@gd.TenNguoiDung</td>
+                                    <td>@gd.TenDanhMuc</td>
+                                    <td>@(string.IsNullOrWhiteSpace(gd.GhiChu) ? "-" : gd.GhiChu)</td>
+                                    <td class="text-end @(gd.Loai == "Thu" ? "amount-income" : "amount-expense")">
+                                        @(gd.Loai == "Thu" ? "+" : "-")@gd.SoTien.ToString("N0") đ
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    <i class="fa-solid fa-receipt fa-2x mb-2"></i>
+                    <p>Chưa có giao dịch chi tiết được chia sẻ.</p>
+                </div>
+            }
+        </div>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    const labelsThang = @Html.Raw(labelsThang);
+    const dataThu = @Html.Raw(dataThu);
+    const dataChi = @Html.Raw(dataChi);
+
+    new Chart(document.getElementById('chartThuChi'), {
+        type: 'bar',
+        data: {
+            labels: labelsThang,
+            datasets: [
+                {
+                    label: 'Thu nhập',
+                    data: dataThu,
+                    backgroundColor: '#22c55e',
+                    borderRadius: 5
+                },
+                {
+                    label: 'Chi tiêu',
+                    data: dataChi,
+                    backgroundColor: '#ef4444',
+                    borderRadius: 5
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: value => new Intl.NumberFormat('vi-VN').format(value)
+                    }
+                }
+            }
+        }
+    });
+
+    @if (Model.ChiTheoDanhMuc.Any())
+    {
+        <text>
+        const labelsDanhMuc = @Html.Raw(labelsDanhMuc);
+        const dataDanhMuc = @Html.Raw(dataDanhMuc);
+
+        new Chart(document.getElementById('chartDanhMuc'), {
+            type: 'doughnut',
+            data: {
+                labels: labelsDanhMuc,
+                datasets: [{
+                    data: dataDanhMuc,
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+        </text>
+    }
+</script>
+</body>
+</html>

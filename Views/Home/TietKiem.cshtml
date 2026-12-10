@@ -260,7 +260,7 @@
                                     @if (mucTieu.SoTienHienTai == 0)
                                     {
                                         <form asp-controller="TietKiem" asp-action="XoaMucTieu" method="post" class="d-inline"
-                                              onsubmit="return confirm('Bạn có chắc chắn muốn xóa mục tiêu \u0022@mucTieu.TenMucTieu.Replace("'", "\\'").Replace("\"", "\\&quot;")\u0022? Hành động này không thể hoàn tác.')">
+                                              onsubmit="return confirm('Bạn có chắc chắn muốn xóa mục tiêu này? Hành động này không thể hoàn tác.')">
                                             <input type="hidden" name="MaMucTieu" value="@mucTieu.MaMucTieu" />
                                             <button type="submit" class="btn" style="background:#ef4444;color:white;">
                                                 <i class="fa-solid fa-trash"></i> Xóa
