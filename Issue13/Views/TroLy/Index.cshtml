@@ -1,0 +1,19 @@
+@{ ViewData["Title"] = "MoneyCare AI"; }
+<div class="container py-4" style="max-width:850px">
+ <div class="card shadow-sm border-0">
+ <div class="card-header bg-success text-white p-3"><h2 class="h4 mb-1">MoneyCare AI</h2><small>Trợ lý tài chính cá nhân · Phân tích dữ liệu thực tế</small></div>
+ <div class="card-body p-4">
+ <div class="d-flex flex-wrap gap-2 mb-3"><a class="btn btn-outline-secondary btn-sm" asp-controller="Home" asp-action="Index">Tổng quan</a><a class="btn btn-outline-primary btn-sm" asp-controller="NhacNho" asp-action="Index">Nhắc nhở &amp; thông báo</a></div>
+ <p>Xin chào! Bạn muốn tìm hiểu điều gì về tài chính của mình?</p>
+ @if (ViewBag.Answer != null) {
+ <div class="text-end mb-3"><span class="badge bg-primary text-wrap text-start p-3">@ViewBag.Question</span></div>
+ <div class="bg-light rounded p-3 mb-3" style="white-space:pre-wrap">@ViewBag.Answer</div>
+ }
+ <form method="post" asp-controller="TroLy" asp-action="Index">
+ <label for="question" class="form-label">Câu hỏi của bạn</label>
+ <div class="input-group"><input id="question" name="question" class="form-control" maxlength="500" required placeholder="Tháng này tôi đã chi bao nhiêu?"><button class="btn btn-success" type="submit">Gửi</button></div>
+ <div class="d-flex flex-wrap gap-2 mt-3">
+ @foreach(var q in new[]{"Hôm nay tôi đã chi bao nhiêu?","Tuần này tổng thu nhập?","Số dư hiện tại?","Danh mục chi nhiều nhất?","Ngân sách tháng này?","Mục tiêu tiết kiệm?","So sánh chi tiêu giữa các tháng","Báo cáo tuần","Báo cáo tháng"}) {
+ <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('question').value=this.textContent">@q</button>
+ }
+ </div></form></div></div></div>

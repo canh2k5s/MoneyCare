@@ -1,0 +1,40 @@
+@model List<MoneyCare.Services.ThongBaoDto>
+@using MoneyCare.Services
+@using MoneyCare.Models
+@{
+    ViewData["Title"] = "MoneyCare AI - Nhắc nhở";
+    var schedules = (List<GiaoDichDinhKyDto>)ViewBag.Schedules;
+    var categories = (List<DanhMuc>)ViewBag.Categories;
+    var activeIds = schedules.Where(x=>x.HoatDong).Select(x=>x.Id).ToHashSet();
+}
+<div class="container py-4">
+<h2>MoneyCare AI – Nhắc nhở và thông báo</h2>
+<p><a asp-controller="TroLy" asp-action="Index">Về trợ lý tài chính</a> · <a asp-controller="Home" asp-action="Index">Tổng quan</a></p>
+@if (TempData["NhacNhoMessage"] is string message) { <div class="alert alert-info">@message</div> }
+<div class="card p-3 mb-4">
+<h4>Thêm khoản thu / chi định kỳ</h4>
+<form method="post" action="@Url.Action("Create","NhacNho")">
+@Html.AntiForgeryToken()
+<label class="form-label">Tên khoản</label><input class="form-control mb-2" name="ten" maxlength="150" required />
+<label class="form-label">Danh mục</label><select class="form-select mb-2" name="maDanhMuc" required>
+@foreach(var d in categories){<option value="@d.Id">@d.Loai - @d.Ten</option>}
+</select>
+<label class="form-label">Số tiền (VNĐ)</label><input class="form-control mb-2" name="soTien" type="number" min="0.01" step="0.01" required />
+<label class="form-label">Chu kỳ</label><select class="form-select mb-2" name="chuKy"><option value="Tuan">Hàng tuần</option><option value="Thang">Hàng tháng</option></select>
+<label class="form-label">Ngày đến hạn đầu tiên</label><input class="form-control mb-3" type="date" name="ngayDenHan" min="@NhacNhoService.Today.ToString("yyyy-MM-dd")" required />
+<button class="btn btn-primary" type="submit">Tạo lịch</button>
+</form></div>
+<h4>Lịch định kỳ</h4>
+<div class="table-responsive"><table class="table"><thead><tr><th>Khoản</th><th>Số tiền</th><th>Chu kỳ</th><th>Đến hạn</th><th>Trạng thái</th></tr></thead><tbody>
+@foreach(var s in schedules){<tr><td>@s.Ten</td><td>@s.SoTien.ToString("N2")</td><td>@(s.ChuKy=="Tuan"?"Tuần":"Tháng")</td><td>@s.NgayDenHan.ToString("dd/MM/yyyy")</td><td>
+@if(s.HoatDong){<form method="post" action="@Url.Action("Stop","NhacNho")">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@s.Id"/><button class="btn btn-sm btn-outline-danger">Dừng lịch</button></form>}else{<span>Đã dừng</span>}
+</td></tr>}
+</tbody></table></div>
+<h4>Thông báo (@Model.Count(n=>!n.DaDoc) chưa đọc)</h4>
+@if(Model.Count==0){<p>Chưa có thông báo. Hệ thống kiểm tra mỗi 5 phút khi ứng dụng chạy.</p>}
+@foreach(var n in Model){<div class="card p-3 mb-2"><p>@n.NoiDung</p><small>@(n.DaDoc?"Đã đọc":"Chưa đọc")</small>
+@if(n.DaXacNhan){<span>Đã ghi giao dịch</span>}
+else if(n.LichId.HasValue && activeIds.Contains(n.LichId.Value)){<form method="post" action="@Url.Action("Confirm","NhacNho")">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@n.Id"/><button class="btn btn-sm btn-success">Xác nhận ghi giao dịch</button></form>}
+@if(!n.DaDoc){<form class="mt-2" method="post" action="@Url.Action("Read","NhacNho")">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@n.Id"/><button class="btn btn-sm btn-outline-secondary">Đánh dấu đã đọc</button></form>}
+</div>}
+</div>
