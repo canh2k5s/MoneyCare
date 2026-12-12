@@ -12,6 +12,8 @@ namespace MoneyCare.Models
         public decimal TongChi { get; set; }
         public decimal TienTietKiem { get; set; }
         public decimal SoDuKhaDung => TongThu - TongChi - TienTietKiem;
+        public decimal? SoDuBankSim { get; set; }
+        public DateTime? CapNhatSoDuBankSimUtc { get; set; }
 
         // Tổng tháng hiện tại
         public decimal TongThuThang { get; set; }

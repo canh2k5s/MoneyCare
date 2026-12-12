@@ -1,0 +1,149 @@
+@model BankSimLinkPageViewModel
+@{
+    ViewData["Title"] = "Liên kết BankSim";
+}
+
+<div class="app">
+    @await Html.PartialAsync("_Sidebar", "BankSim")
+    <section class="content" aria-label="Liên kết BankSim">
+    <div class="mb-4">
+        <h1 class="page-title">Liên kết tài khoản ngân hàng</h1>
+        <p class="text-muted mb-0">Kết nối tài khoản NovaBank / BankSim để xem số dư và lịch sử giao dịch trong MoneyCare.</p>
+    </div>
+
+    @if (TempData["Success"] is string success)
+    {
+        <div class="alert alert-success" role="alert">@success</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert alert-warning" role="alert">@error</div>
+    }
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-2">Xác thực BankSim</h5>
+            <p class="small text-muted">Thông tin đăng nhập được gửi trực tiếp đến API BankSim để xác thực, không được lưu trong MoneyCare.</p>
+            <form asp-action="Authenticate" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label asp-for="Login.Username" class="form-label">Tên đăng nhập BankSim</label>
+                        <input asp-for="Login.Username" class="form-control" autocomplete="username" />
+                        <span asp-validation-for="Login.Username" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-5">
+                        <label asp-for="Login.Password" class="form-label">Mật khẩu BankSim</label>
+                        <input asp-for="Login.Password" type="password" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="Login.Password" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">Xác thực</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Tài khoản đã liên kết</h5>
+                <span class="badge text-bg-primary">@Model.Accounts.Count</span>
+            </div>
+
+            @if (Model.Accounts.Count == 0)
+            {
+                <div class="text-center text-muted py-4">Bạn chưa liên kết tài khoản BankSim nào.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th>Ngân hàng</th>
+                                <th>Số tài khoản</th>
+                                <th>Chủ tài khoản</th>
+                                <th class="text-end">Số dư gần nhất</th>
+                                <th>Cập nhật / đồng bộ</th>
+                                <th class="text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var account in Model.Accounts)
+                            {
+                                <tr>
+                                    <td>@account.LienKetNganHang?.TenNganHang</td>
+                                    <td class="font-monospace">@account.SoTaiKhoan</td>
+                                    <td>@account.TenChuTaiKhoan</td>
+                                    <td class="text-end fw-semibold">@account.SoDuKhaDung.ToString("N0") ₫</td>
+                                    <td class="small text-muted">
+                                        @(account.CapNhatSoDuUtc?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Chưa cập nhật")
+                                        <div class="mt-1">Đồng bộ: @(account.LanDongBoCuoiUtc?.ToLocalTime().ToString("dd/MM HH:mm") ?? "Chưa chạy")</div>
+                                    </td>
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-2">
+                                            <a asp-action="Transactions" asp-route-id="@account.Id" class="btn btn-sm btn-outline-primary">Giao dịch</a>
+                                            <form asp-action="RefreshBalance" method="post">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@account.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary">Cập nhật số dư</button>
+                                            </form>
+                                            <form asp-action="ManualSync" method="post">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@account.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success">Đồng bộ ngay</button>
+                                            </form>
+                                            <form asp-action="Unlink" method="post" onsubmit="return confirm('Bạn có chắc muốn hủy liên kết tài khoản này?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@account.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Hủy liên kết</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (Model.SyncHistory.Count > 0)
+    {
+        <div class="card border-0 shadow-sm rounded-4 mt-4">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3">Lịch sử đồng bộ gần đây</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Thời gian</th>
+                                <th>Nguồn</th>
+                                <th>Trạng thái</th>
+                                <th class="text-end">Mới / Trùng / Bỏ qua</th>
+                                <th>Lỗi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var run in Model.SyncHistory)
+                            {
+                                <tr>
+                                    <td>@run.BatDauUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                    <td>@run.KichHoatBoi</td>
+                                    <td>@run.TrangThai</td>
+                                    <td class="text-end">@run.SoGiaoDichMoi / @run.SoGiaoDichTrung / @run.SoGiaoDichBoQua</td>
+                                    <td class="small text-danger">@run.Loi</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+    </section>
+</div>

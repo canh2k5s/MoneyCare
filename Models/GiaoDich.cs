@@ -24,6 +24,12 @@ namespace MoneyCare.Models
         [StringLength(500)]
         public string? GhiChu { get; set; }
 
+        [StringLength(20)]
+        public string NguonGiaoDich { get; set; } = "ThuCong";
+
+        [StringLength(100)]
+        public string? MaThamChieuBank { get; set; }
+
         // Loại Thu/Chi được lấy từ danh mục, không lưu trùng trong giao dịch.
         public NguoiDung? NguoiDung { get; set; }
         public DanhMuc? DanhMuc { get; set; }

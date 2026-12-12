@@ -1,0 +1,43 @@
+@model BankSimPendingLink
+@{
+    ViewData["Title"] = "Xác nhận liên kết BankSim";
+}
+
+<div class="app">
+    @await Html.PartialAsync("_Sidebar", "BankSim")
+    <section class="content" aria-label="Xác nhận liên kết BankSim">
+    <div class="card border-0 shadow-sm rounded-4 mx-auto" style="max-width: 680px;">
+        <div class="card-body p-4">
+            <h2 class="fw-bold mb-2">Xác nhận liên kết</h2>
+            <p class="text-muted">Kiểm tra thông tin tài khoản BankSim trước khi cho phép MoneyCare lưu liên kết.</p>
+
+            <dl class="row mb-4">
+                <dt class="col-sm-4">Ngân hàng</dt>
+                <dd class="col-sm-8">NovaBank / BankSim</dd>
+                <dt class="col-sm-4">Số tài khoản</dt>
+                <dd class="col-sm-8 font-monospace">@Model.Account.AccountNumber</dd>
+                <dt class="col-sm-4">Chủ tài khoản</dt>
+                <dd class="col-sm-8">@Model.Account.HolderName</dd>
+                <dt class="col-sm-4">Quyền truy cập</dt>
+                <dd class="col-sm-8">Đọc thông tin tài khoản, số dư và lịch sử giao dịch</dd>
+                <dt class="col-sm-4">Token hết hạn</dt>
+                <dd class="col-sm-8">@Model.ExpiresAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+            </dl>
+
+            <div class="alert alert-info small">
+                Token truy cập sẽ được mã hóa trước khi lưu vào MoneyCareDB. Bạn có thể hủy liên kết bất cứ lúc nào.
+            </div>
+            <div class="d-flex justify-content-end gap-2">
+                <form asp-action="CancelLink" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-secondary">Hủy</button>
+                </form>
+                <form asp-action="ConfirmLink" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-primary">Xác nhận liên kết</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    </section>
+</div>

@@ -32,6 +32,20 @@ namespace MoneyCare.Controllers
                 return View(model);
 
             int uid = userId.Value;
+            var bankBalances = await _context.TaiKhoanNganHangLienKet
+                .AsNoTracking()
+                .Where(account => account.UserId == uid && account.TrangThai == "Connected")
+                .Select(account => new
+                {
+                    account.SoDuKhaDung,
+                    account.CapNhatSoDuUtc
+                })
+                .ToListAsync();
+            if (bankBalances.Count > 0)
+            {
+                model.SoDuBankSim = bankBalances.Sum(account => account.SoDuKhaDung);
+                model.CapNhatSoDuBankSimUtc = bankBalances.Max(account => account.CapNhatSoDuUtc);
+            }
 
             var fromDate = new DateTime(now.Year, now.Month, 1);
             var toDate = fromDate.AddMonths(1);

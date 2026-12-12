@@ -374,8 +374,22 @@
           <div class="summary-card">
             <div class="summary-icon blue"><i class="fa-solid fa-wallet"></i></div>
             <div class="overflow-hidden">
-              <div class="summary-label">Số dư khả dụng</div>
-              <div class="summary-value" style="color: var(--blue);">@FormatTien(Model.SoDuKhaDung)</div>
+              @if (Model.SoDuBankSim.HasValue)
+              {
+                <div class="summary-label">Số dư BankSim</div>
+                <div class="summary-value" style="color: var(--blue);">@FormatTien(Model.SoDuBankSim.Value)</div>
+                <div class="small text-muted">Sổ thu chi: @FormatTien(Model.SoDuKhaDung)</div>
+                @if (Model.CapNhatSoDuBankSimUtc.HasValue)
+                {
+                  <div class="small text-muted">Cập nhật @Model.CapNhatSoDuBankSimUtc.Value.ToLocalTime().ToString("dd/MM HH:mm")</div>
+                }
+              }
+              else
+              {
+                <div class="summary-label">Số dư sổ thu chi</div>
+                <div class="summary-value" style="color: var(--blue);">@FormatTien(Model.SoDuKhaDung)</div>
+                <div class="small text-muted">Liên kết BankSim để xem số dư ngân hàng</div>
+              }
             </div>
           </div>
         </div>

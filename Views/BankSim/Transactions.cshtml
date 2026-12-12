@@ -1,0 +1,60 @@
+@model IReadOnlyList<BankSimTransactionDto>
+@{
+    ViewData["Title"] = "Lịch sử BankSim";
+}
+
+<div class="app">
+    @await Html.PartialAsync("_Sidebar", "BankSim")
+    <section class="content" aria-label="Lịch sử giao dịch BankSim">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Lịch sử giao dịch BankSim</h2>
+            <div class="text-muted">Tài khoản <span class="font-monospace">@ViewBag.AccountNumber</span></div>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Mã giao dịch</th>
+                        <th>Loại</th>
+                        <th>Đối tác / Nội dung</th>
+                        <th>Thời gian</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Số tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">Chưa có giao dịch.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var transaction in Model)
+                        {
+                            var income = transaction.Direction == "Income";
+                            <tr>
+                                <td class="font-monospace small">@transaction.ReferenceCode</td>
+                                <td>@transaction.Type</td>
+                                <td>
+                                    <div>@transaction.CounterpartyName</div>
+                                    <div class="small text-muted">@transaction.Description</div>
+                                </td>
+                                <td class="small">@transaction.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@transaction.Status</td>
+                                <td class="text-end fw-semibold @(income ? "text-success" : "text-danger")">
+                                    @(income ? "+" : "-")@transaction.Amount.ToString("N0") @transaction.Currency
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    </section>
+</div>
